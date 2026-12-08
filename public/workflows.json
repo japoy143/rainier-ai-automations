@@ -1,0 +1,195 @@
+[
+  {
+    "slug": "order-dedupe-with-responses",
+    "title": "Order Dedupe with Responses",
+    "summary": "Takes orders from a webhook, makes sure each orderId is only processed once, and always answers the caller: success, error, or already processed.",
+    "showConfig": false,
+    "nodes": [
+      {
+        "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c02",
+        "name": "Webhook",
+        "type": "n8n-nodes-base.webhook",
+        "label": "Webhook",
+        "category": "trigger",
+        "x": 0,
+        "y": 0,
+        "explain": "Starts when another system sends a POST request to this workflow's private webhook URL. The caller waits for a reply from a later step."
+      },
+      {
+        "id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d03",
+        "name": "Remove Duplicates",
+        "type": "n8n-nodes-base.removeDuplicates",
+        "label": "Remove duplicates",
+        "category": "data",
+        "x": 240,
+        "y": 0,
+        "explain": "Drops any item whose body.orderId was already seen in an earlier run, so each one is processed only once."
+      },
+      {
+        "id": "4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f05",
+        "name": "Is New?",
+        "type": "n8n-nodes-base.if",
+        "label": "If",
+        "category": "logic",
+        "x": 480,
+        "y": 0,
+        "explain": "Checks whether body.orderId exists. Items that pass go down the true branch, the rest down false."
+      },
+      {
+        "id": "5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a06",
+        "name": "Code in JavaScript",
+        "type": "n8n-nodes-base.code",
+        "label": "Code",
+        "category": "code",
+        "x": 720,
+        "y": -100,
+        "explain": "Runs custom JavaScript on each item to validate, transform, or reshape the data."
+      },
+      {
+        "id": "7a8b9c0d-1e2f-4a3b-8c4d-6e7f8a9b0c08",
+        "name": "If",
+        "type": "n8n-nodes-base.if",
+        "label": "If",
+        "category": "logic",
+        "x": 960,
+        "y": -100,
+        "explain": "Checks whether success is true. Items that pass go down the true branch, the rest down false."
+      },
+      {
+        "id": "8b9c0d1e-2f3a-4b4c-9d5e-7f8a9b0c1d09",
+        "name": "Success",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "label": "Respond to webhook",
+        "category": "api",
+        "x": 1200,
+        "y": -200,
+        "explain": "Replies to the caller with HTTP 200 and status “success”."
+      },
+      {
+        "id": "9c0d1e2f-3a4b-4c5d-8e6f-8a9b0c1d2e10",
+        "name": "Error",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "label": "Respond to webhook",
+        "category": "api",
+        "x": 1200,
+        "y": 0,
+        "explain": "Replies to the caller with HTTP 500 and status “error”."
+      },
+      {
+        "id": "a0b1c2d3-e4f5-4a6b-9c7d-8e9f0a1b2c11",
+        "name": "Already Processed",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "label": "Respond to webhook",
+        "category": "api",
+        "x": 720,
+        "y": 160,
+        "explain": "Replies to the caller with HTTP 200 and status “already processed”."
+      },
+      {
+        "id": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d12",
+        "name": "Reset Dedupe History",
+        "type": "n8n-nodes-base.manualTrigger",
+        "label": "Manual start",
+        "category": "trigger",
+        "x": 0,
+        "y": 380,
+        "explain": "Started by hand, for testing or running on demand."
+      },
+      {
+        "id": "c2d3e4f5-a6b7-4c8d-9e0f-1a2b3c4d5e13",
+        "name": "Clear Dedupe History",
+        "type": "n8n-nodes-base.removeDuplicates",
+        "label": "Remove duplicates",
+        "category": "data",
+        "x": 240,
+        "y": 380,
+        "explain": "Clears the saved dedupe history so the same IDs can be processed again."
+      }
+    ],
+    "edges": [
+      {
+        "from": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c02",
+        "to": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d03",
+        "kind": "main",
+        "output": 0,
+        "outputs": 1
+      },
+      {
+        "from": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d03",
+        "to": "4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f05",
+        "kind": "main",
+        "output": 0,
+        "outputs": 1
+      },
+      {
+        "from": "4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f05",
+        "to": "5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a06",
+        "kind": "main",
+        "output": 0,
+        "outputs": 2,
+        "label": "true"
+      },
+      {
+        "from": "4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f05",
+        "to": "a0b1c2d3-e4f5-4a6b-9c7d-8e9f0a1b2c11",
+        "kind": "main",
+        "output": 1,
+        "outputs": 2,
+        "label": "false"
+      },
+      {
+        "from": "5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a06",
+        "to": "7a8b9c0d-1e2f-4a3b-8c4d-6e7f8a9b0c08",
+        "kind": "main",
+        "output": 0,
+        "outputs": 1
+      },
+      {
+        "from": "7a8b9c0d-1e2f-4a3b-8c4d-6e7f8a9b0c08",
+        "to": "8b9c0d1e-2f3a-4b4c-9d5e-7f8a9b0c1d09",
+        "kind": "main",
+        "output": 0,
+        "outputs": 2,
+        "label": "true"
+      },
+      {
+        "from": "7a8b9c0d-1e2f-4a3b-8c4d-6e7f8a9b0c08",
+        "to": "9c0d1e2f-3a4b-4c5d-8e6f-8a9b0c1d2e10",
+        "kind": "main",
+        "output": 1,
+        "outputs": 2,
+        "label": "false"
+      },
+      {
+        "from": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d12",
+        "to": "c2d3e4f5-a6b7-4c8d-9e0f-1a2b3c4d5e13",
+        "kind": "main",
+        "output": 0,
+        "outputs": 1
+      }
+    ],
+    "notes": [
+      {
+        "id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01",
+        "text": "Order dedupe with responses\n\nEvery request gets one reply:\n- Success (200): new order processed\n- Error (500): processing failed\n- Already Processed (200): duplicate orderId\n\nTest: click Execute workflow → Webhook, then:\n\ncurl -X POST ‹private URL› \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"orderId\":\"ORD-1001\"}'\n\nSend it twice: 1st → success, 2nd → already_processed.\n\nReset while testing: run Reset Dedupe History.",
+        "x": -60,
+        "y": -480,
+        "w": 760,
+        "h": 400
+      }
+    ],
+    "order": [
+      "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c02",
+      "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d03",
+      "4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f05",
+      "5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a06",
+      "a0b1c2d3-e4f5-4a6b-9c7d-8e9f0a1b2c11",
+      "7a8b9c0d-1e2f-4a3b-8c4d-6e7f8a9b0c08",
+      "8b9c0d1e-2f3a-4b4c-9d5e-7f8a9b0c1d09",
+      "9c0d1e2f-3a4b-4c5d-8e6f-8a9b0c1d2e10",
+      "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d12",
+      "c2d3e4f5-a6b7-4c8d-9e0f-1a2b3c4d5e13"
+    ],
+    "importedAt": "2026-12-08T03:23:34.638Z"
+  }
+]

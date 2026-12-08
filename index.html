@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)" />
+    <script>
+      // Apply the saved or system theme before the first paint.
+      try {
+        const t = localStorage.getItem("theme");
+        document.documentElement.dataset.theme = t === "light" || t === "dark" ? t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      } catch {
+        document.documentElement.dataset.theme = "light";
+      }
+    </script>
+    <title>Rainier Lesondato — Automation Developer</title>
+    <meta name="description" content="Automation Developer building n8n and Make.com workflows, Zoho CRM integrations, and Vapi AI voice agents." />
+    <meta property="og:title" content="Rainier Lesondato — Automation Developer" />
+    <meta property="og:description" content="n8n and Make.com workflows, Zoho CRM integrations, and Vapi AI voice agents that take a business from lead to signed contract." />
+    <meta property="og:type" content="website" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

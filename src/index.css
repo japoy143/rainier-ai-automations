@@ -1,0 +1,184 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Light theme (default): monochrome. Black accent on white, no gradients. */
+:root {
+  color-scheme: light;
+  --canvas: #ffffff;
+  --subtle: #fafafa;
+  --header: #ffffff;
+  --inset: #f4f4f5;
+  --fg: #18181b;
+  --muted: #6b6b74;
+  --border: #e4e4e7;
+  --border-muted: #ececef;
+  --neutral: #18181b0d;
+  --accent: #18181b;
+  --accent-subtle: #f1f1f3;
+  --primary: #18181b;
+  --primary-hover: #3f3f46;
+  --primary-fg: #ffffff;
+  --success: #15803d;
+  --attention: #52525b;
+  --dot-2: #71717a;
+  --dot-3: #a1a1aa;
+  --dot-4: #d4d4d8;
+  --danger: #dc2626;
+  --btn: #ffffff;
+  --btn-hover: #f4f4f5;
+  --shadow: 0 1px 2px #18181b0f;
+  --overlay-shadow: 0 0 0 1px #e4e4e7, 0 12px 32px -8px #18181b2e;
+  --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='1' cy='1' r='1' fill='%23e4e4e7'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0a0a0b;
+  --subtle: #121214;
+  --header: #0a0a0b;
+  --inset: #050506;
+  --fg: #f4f4f5;
+  --muted: #a1a1aa;
+  --border: #27272a;
+  --border-muted: #1f1f23;
+  --neutral: #ffffff0f;
+  --accent: #fafafa;
+  --accent-subtle: #ffffff14;
+  --primary: #fafafa;
+  --primary-hover: #d4d4d8;
+  --primary-fg: #0a0a0b;
+  --success: #4ade80;
+  --attention: #a1a1aa;
+  --dot-2: #a1a1aa;
+  --dot-3: #71717a;
+  --dot-4: #3f3f46;
+  --danger: #f87171;
+  --btn: #18181b;
+  --btn-hover: #222226;
+  --shadow: 0 0 transparent;
+  --overlay-shadow: 0 0 0 1px #27272a, 0 16px 40px -8px #000000;
+  --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='1' cy='1' r='1' fill='%2327272a'/%3E%3C/svg%3E");
+}
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --color-canvas: var(--canvas);
+  --color-subtle: var(--subtle);
+  --color-header: var(--header);
+  --color-inset: var(--inset);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-border-muted: var(--border-muted);
+  --color-neutral: var(--neutral);
+  --color-accent: var(--accent);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-fg: var(--primary-fg);
+  --color-success: var(--success);
+  --color-attention: var(--attention);
+  --color-danger: var(--danger);
+  --color-btn: var(--btn);
+  --color-btn-hover: var(--btn-hover);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+  body {
+    @apply bg-canvas text-fg font-sans text-sm leading-normal antialiased;
+  }
+  ::selection {
+    background: var(--accent-subtle);
+    color: var(--fg);
+  }
+  :focus-visible {
+    @apply outline-2 -outline-offset-1 outline-accent;
+  }
+}
+
+@layer components {
+  /* GitHub-style buttons */
+  .btn {
+    @apply inline-flex h-8 items-center justify-center gap-2 rounded-md border border-border bg-btn px-3 text-sm font-medium whitespace-nowrap text-fg transition-colors hover:bg-btn-hover disabled:cursor-not-allowed disabled:opacity-50;
+    box-shadow: var(--shadow);
+  }
+  .btn-primary {
+    @apply inline-flex h-8 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-semibold whitespace-nowrap text-primary-fg transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-icon {
+    @apply grid size-8 place-items-center rounded-md border border-border bg-btn text-muted transition-colors hover:bg-btn-hover hover:text-fg disabled:opacity-40;
+  }
+  .btn-invisible {
+    @apply grid size-8 place-items-center rounded-md text-muted transition-colors hover:bg-neutral hover:text-fg;
+  }
+  /* Box: bordered container */
+  .box {
+    @apply rounded-md border border-border bg-canvas;
+  }
+  .box-header {
+    @apply flex items-center gap-2 rounded-t-md border-b border-border bg-subtle px-4 py-3;
+  }
+  .topic {
+    @apply inline-flex items-center rounded-full bg-accent-subtle px-2.5 py-0.5 text-xs font-medium text-accent transition-colors hover:bg-primary hover:text-primary-fg;
+  }
+  .label {
+    @apply inline-flex items-center rounded-full border border-border px-2 text-xs leading-[18px] font-medium text-muted;
+  }
+  .counter {
+    @apply inline-flex min-w-5 items-center justify-center rounded-full bg-neutral px-1.5 text-xs leading-[18px] font-medium text-fg;
+  }
+  .input {
+    @apply w-full rounded-md border border-border bg-canvas px-3 py-1.5 text-sm text-fg outline-none placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent;
+  }
+  .h-section {
+    @apply mb-4 flex items-center gap-2 border-b border-border-muted pb-2 text-xl font-semibold;
+  }
+}
+
+@utility dot-grid {
+  background-image: var(--dots);
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.bubble-in {
+  animation: bubble-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transform-origin: 50% 100%;
+}
+
+@keyframes dash-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+.wire-flow {
+  stroke-dasharray: 4 8;
+  animation: dash-flow 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

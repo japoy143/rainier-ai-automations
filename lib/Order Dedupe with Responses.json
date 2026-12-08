@@ -1,0 +1,242 @@
+{
+  "name": "Order Dedupe - with Responses",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Order dedupe with responses\n\nEvery request gets one reply:\n- **Success** (200): new order processed\n- **Error** (500): processing failed\n- **Already Processed** (200): duplicate orderId\n\n**Test:** click *Execute workflow* → **Webhook**, then:\n```\ncurl -X POST https://friended-nonappropriative-lisette.ngrok-free.dev/webhook-test/orders \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"orderId\":\"ORD-1001\"}'\n```\nSend it twice: 1st → success, 2nd → already_processed.\n\n**Reset while testing:** run **Reset Dedupe History**.",
+        "height": 400,
+        "width": 760,
+        "color": 5
+      },
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-60, -480]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "orders",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c02",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "7c6b5a49-3e2d-4f1c-9b8a-7d6e5f4c3b20"
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.body.orderId }}",
+        "options": {
+          "scope": "workflow",
+          "historySize": 10000
+        }
+      },
+      "id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d03",
+      "name": "Remove Duplicates",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [240, 0],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e04",
+              "leftValue": "={{ $json.body?.orderId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f05",
+      "name": "Is New?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Replace this with your real order processing\nconst order = $json.body;\n\ntry {\n  // ... do the work here (save, call an API, etc.) ...\n  return { json: { success: true, orderId: order.orderId } };\n} catch (err) {\n  return { json: { success: false, orderId: order.orderId, error: err.message } };\n}"
+      },
+      "id": "5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a06",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, -100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f8a9b07",
+              "leftValue": "={{ $json.success }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "7a8b9c0d-1e2f-4a3b-8c4d-6e7f8a9b0c08",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [960, -100]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"success\",\n  \"orderId\": {{ JSON.stringify($json.orderId) }}\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "8b9c0d1e-2f3a-4b4c-9d5e-7f8a9b0c1d09",
+      "name": "Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1200, -200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"error\",\n  \"orderId\": {{ JSON.stringify($json.orderId) }},\n  \"error\": {{ JSON.stringify($json.error || 'Unknown error') }}\n}",
+        "options": {
+          "responseCode": 500
+        }
+      },
+      "id": "9c0d1e2f-3a4b-4c5d-8e6f-8a9b0c1d2e10",
+      "name": "Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1200, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"already_processed\",\n  \"orderId\": {{ JSON.stringify($('Webhook').first().json.body.orderId) }}\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a0b1c2d3-e4f5-4a6b-9c7d-8e9f0a1b2c11",
+      "name": "Already Processed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [720, 160]
+    },
+    {
+      "parameters": {},
+      "id": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d12",
+      "name": "Reset Dedupe History",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 380]
+    },
+    {
+      "parameters": {
+        "operation": "clearDeduplicationHistory",
+        "mode": "cleanDatabase",
+        "options": {
+          "scope": "workflow"
+        }
+      },
+      "id": "c2d3e4f5-a6b7-4c8d-9e0f-1a2b3c4d5e13",
+      "name": "Clear Dedupe History",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [240, 380]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          { "node": "Remove Duplicates", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Remove Duplicates": {
+      "main": [
+        [
+          { "node": "Is New?", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Is New?": {
+      "main": [
+        [
+          { "node": "Code in JavaScript", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Already Processed", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          { "node": "If", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          { "node": "Success", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Error", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Reset Dedupe History": {
+      "main": [
+        [
+          { "node": "Clear Dedupe History", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
