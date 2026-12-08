@@ -27,3 +27,6 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Raw n8n exports contain webhook IDs and private URLs: import them via /admin, never commit them
+lib/*.json
