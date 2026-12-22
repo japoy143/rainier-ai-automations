@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { AREAS, type Area, type SiteProject } from "../../../lib/data";
 import { workflowProjectSlug } from "../../workflow/projectLink";
 import type { ShowWorkflow } from "../../workflow/types";
+import WorkflowFlow from "../../workflow/WorkflowFlow";
 import WorkflowViewer from "../../workflow/WorkflowViewer";
 import { AREA_DOT, projectAnchor } from "../nav";
 import SectionTitle from "../SectionTitle";
@@ -53,8 +54,9 @@ function WorkflowDialog({ workflows, projectTitle, onClose }: { workflows: ShowW
             })}
           </div>
         )}
-        <div className="p-4">
-          <WorkflowViewer key={current.slug} workflow={current} />
+        <div className="space-y-3 p-4">
+          <WorkflowFlow workflow={current} />
+          <WorkflowViewer key={current.slug} workflow={current} showSummary={false} />
         </div>
       </div>
     </div>

@@ -42,6 +42,14 @@ export type ShowEdge = {
   label?: string;
 };
 
+/** One stage of the plain-language “At a glance” process flow (written for non-technical readers). */
+export type FlowStep = {
+  /** Short plain-language title, e.g. "AI sorts the email". */
+  title: string;
+  /** One or two sentences explaining what happens, with no technical jargon. */
+  detail: string;
+};
+
 export type ShowNote = {
   id: string;
   text: string;
@@ -62,6 +70,8 @@ export type ShowWorkflow = {
   showConfig: boolean;
   /** Show the workflow's n8n sticky notes on the diagram (off by default). */
   showNotes?: boolean;
+  /** Plain-language stages for the “At a glance” flow chart (editable in /admin). Auto-built from the nodes when missing. */
+  flow?: FlowStep[];
   nodes: ShowNode[];
   edges: ShowEdge[];
   notes: ShowNote[];

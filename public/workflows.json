@@ -190,6 +190,24 @@
       "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d12",
       "c2d3e4f5-a6b7-4c8d-9e0f-1a2b3c4d5e13"
     ],
-    "importedAt": "2026-12-08T03:23:34.638Z"
+    "importedAt": "2026-12-08T03:23:34.638Z",
+    "flow": [
+      {
+        "title": "An order is sent in",
+        "detail": "Another system sends an order to the workflow and waits for a reply."
+      },
+      {
+        "title": "Already-seen orders are spotted",
+        "detail": "Each order ID is checked against the ones handled before. A repeat order gets an immediate “already processed” reply."
+      },
+      {
+        "title": "The order details are checked",
+        "detail": "The order is validated; a good order moves on, while a problem order gets an error reply."
+      },
+      {
+        "title": "The caller always gets an answer",
+        "detail": "Every request ends with a clear response: success, error, or already processed."
+      }
+    ]
   }
 ]

@@ -20,7 +20,8 @@ import {
   signIn,
   signOut,
 } from "../workflow/store";
-import type { ShowWorkflow } from "../workflow/types";
+import type { FlowStep, ShowWorkflow } from "../workflow/types";
+import WorkflowFlow from "../workflow/WorkflowFlow";
 import WorkflowViewer from "../workflow/WorkflowViewer";
 import ProjectsPanel from "./ProjectsPanel";
 
@@ -261,6 +262,16 @@ export default function AdminPage() {
   const draft = items[active]?.workflow ?? null;
   const update = (patch: Partial<ShowWorkflow>) =>
     setItems((list) => list.map((it, i) => (i === active ? { ...it, workflow: { ...it.workflow, ...patch } } : it)));
+  const setFlow = (flow: FlowStep[]) =>
+    update({ flow: flow.length ? flow : undefined });
+  const patchFlow = (i: number, patch: Partial<FlowStep>) =>
+    setFlow((draft?.flow ?? []).map((s, k) => (k === i ? { ...s, ...patch } : s)));
+  const moveFlow = (i: number, by: -1 | 1) => {
+    const list = [...(draft?.flow ?? [])];
+    const [item] = list.splice(i, 1);
+    list.splice(i + by, 0, item);
+    setFlow(list);
+  };
   const setExplain = (id: string, explain: string) =>
     setItems((list) =>
       list.map((it, i) =>
@@ -571,9 +582,58 @@ export default function AdminPage() {
                     </select>
                   </label>
                   <label className="grid gap-1.5 text-sm md:col-span-2">
-                    <span className="text-xs font-semibold text-muted">Summary (shown above the steps)</span>
+                    <span className="text-xs font-semibold text-muted">Summary (shown at the top of “At a glance”)</span>
                     <textarea className={field} rows={2} value={draft.summary} onChange={(e) => update({ summary: e.target.value })} placeholder="What this workflow does for the business, in one or two sentences." />
                   </label>
+                  <div className="grid gap-2 md:col-span-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-muted">At a glance — plain-language process</span>
+                      <button type="button" onClick={() => setFlow([...(draft.flow ?? []), { title: "", detail: "" }])} className="btn h-7 gap-1 px-2 text-xs">
+                        <Plus size={13} /> Add stage
+                      </button>
+                    </div>
+                    <p className="text-xs text-muted">
+                      The whole process in 3–5 simple stages for visitors who don't know n8n: what starts it, what happens, and the result. The first stage reads “When”, the last “Result”. Leave empty to show an automatic version built from the node names.
+                    </p>
+                    {(draft.flow?.length ?? 0) === 0 ? (
+                      <p className="rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted">No stages yet — using the automatic version.</p>
+                    ) : (
+                      <ol className="grid gap-2">
+                        {draft.flow!.map((step, i) => (
+                          <li key={i} className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-[1fr_auto]">
+                            <div className="grid gap-2 md:grid-cols-[minmax(0,280px)_1fr]">
+                              <input
+                                className={field}
+                                value={step.title}
+                                onChange={(e) => patchFlow(i, { title: e.target.value })}
+                                placeholder={i === 0 ? "e.g. A new email arrives" : "Short plain title"}
+                                aria-label={`Stage ${i + 1} title`}
+                              />
+                              <textarea
+                                className={field}
+                                rows={2}
+                                value={step.detail}
+                                onChange={(e) => patchFlow(i, { detail: e.target.value })}
+                                placeholder="What happens here, in one or two simple sentences."
+                                aria-label={`Stage ${i + 1} detail`}
+                              />
+                            </div>
+                            <div className="flex items-start gap-1">
+                              <button type="button" className="btn-icon size-7" onClick={() => moveFlow(i, -1)} disabled={i === 0} aria-label="Move stage up">
+                                <ArrowUp size={13} />
+                              </button>
+                              <button type="button" className="btn-icon size-7" onClick={() => moveFlow(i, 1)} disabled={i === draft.flow!.length - 1} aria-label="Move stage down">
+                                <ArrowDown size={13} />
+                              </button>
+                              <button type="button" className="btn-icon size-7 hover:text-danger" onClick={() => setFlow(draft.flow!.filter((_, k) => k !== i))} aria-label="Remove stage">
+                                <Trash size={13} />
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
                   {draft.notes.length > 0 && (
                     <label className="flex items-start gap-3 text-sm md:col-span-2">
                       <input type="checkbox" className="mt-1 accent-[var(--primary)]" checked={!!draft.showNotes} onChange={(e) => update({ showNotes: e.target.checked })} />
@@ -597,7 +657,10 @@ export default function AdminPage() {
 
                 <div>
                   <h3 className="text-xs font-semibold mb-3 text-muted">Live preview</h3>
-                  <WorkflowViewer key={`${items[active]?.key}${draft.showConfig}${draft.showNotes}`} workflow={draft} compact />
+                  <div className="space-y-3">
+                    <WorkflowFlow workflow={draft} />
+                    <WorkflowViewer key={`${items[active]?.key}${draft.showConfig}${draft.showNotes}`} workflow={draft} compact showSummary={false} />
+                  </div>
                 </div>
 
                 <div className="rounded-md border border-border bg-canvas p-5">

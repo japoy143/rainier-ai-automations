@@ -1,14 +1,24 @@
 import { ArrowCounterClockwise, FlowArrow, Pause, Play, SkipBack, SkipForward, Signpost } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CATEGORY_LABEL } from "./catalog";
 import { buildScenarios } from "./scenarios";
-import { CATEGORY_ICON } from "./style";
 import type { ShowWorkflow } from "./types";
 import WorkflowCanvas from "./WorkflowCanvas";
 
 const STEP_MS = 2600;
 
-export default function WorkflowViewer({ workflow, compact = false }: { workflow: ShowWorkflow; compact?: boolean }) {
+export default function WorkflowViewer({
+  workflow,
+  compact = false,
+  showTitle = true,
+  showSummary = true,
+}: {
+  workflow: ShowWorkflow;
+  compact?: boolean;
+  /** False when the workflow title is already shown outside the viewer (e.g. by the workflow picker). */
+  showTitle?: boolean;
+  /** False when the summary is already shown in the “At a glance” box above the viewer. */
+  showSummary?: boolean;
+}) {
   const scenarios = useMemo(() => buildScenarios(workflow), [workflow]);
   const [pick, setPick] = useState(0);
   const scenario = scenarios[Math.min(pick, scenarios.length - 1)];
@@ -73,20 +83,24 @@ export default function WorkflowViewer({ workflow, compact = false }: { workflow
     <div className="box overflow-hidden">
       <div className="box-header flex-wrap justify-between gap-y-2 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <FlowArrow size={18} className="shrink-0 text-accent" />
-          <span className="truncate font-semibold">{workflow.title}</span>
-          <span className="label">{workflow.nodes.length} steps</span>
+          {showTitle && <FlowArrow size={18} className="shrink-0 text-accent" />}
+          {showTitle && <span className="truncate font-semibold">{workflow.title}</span>}
+          <span className="label shrink-0">{workflow.nodes.length} steps</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <button type="button" className="btn-icon" onClick={() => go(active - 1)} disabled={active <= 0} aria-label="Previous step">
-            <SkipBack size={14} />
-          </button>
-          <button type="button" className="btn-icon" onClick={() => go(active + 1)} disabled={active >= total - 1} aria-label="Next step">
-            <SkipForward size={14} />
-          </button>
-          <button type="button" className="btn-icon" onClick={() => go(-1)} disabled={active < 0} aria-label="Start over">
-            <ArrowCounterClockwise size={14} />
-          </button>
+          {active >= 0 && (
+            <>
+              <button type="button" className="btn-icon" onClick={() => go(active - 1)} disabled={active <= 0} aria-label="Previous step">
+                <SkipBack size={14} />
+              </button>
+              <button type="button" className="btn-icon" onClick={() => go(active + 1)} disabled={active >= total - 1} aria-label="Next step">
+                <SkipForward size={14} />
+              </button>
+              <button type="button" className="btn-icon" onClick={() => go(-1)} aria-label="Start over">
+                <ArrowCounterClockwise size={14} />
+              </button>
+            </>
+          )}
           <button type="button" onClick={toggle} className="btn-primary min-w-[118px]">
             {playing ? <Pause size={14} weight="fill" /> : <Play size={14} weight="fill" />}
             {playing ? "Pause" : finished ? "Replay" : active >= 0 ? "Continue" : "Play story"}
@@ -121,19 +135,12 @@ export default function WorkflowViewer({ workflow, compact = false }: { workflow
         <aside className="flex max-h-[500px] flex-col border-t border-border lg:border-t-0 lg:border-l">
           <div className="border-b border-border px-4 py-3">
             <p className="text-xs font-semibold text-muted">How it works</p>
-            {workflow.summary && <p className="mt-1.5 text-[13px] leading-relaxed">{workflow.summary}</p>}
-            {scenarios.length > 1 && (
-              <p className="mt-2 text-xs text-muted">
-                Path: <span className="font-semibold text-accent">{scenario.title}</span>
-                {scenario.via && <> · {scenario.via}</>}
-              </p>
-            )}
+            {showSummary && workflow.summary && <p className="mt-1.5 text-[13px] leading-relaxed">{workflow.summary}</p>}
           </div>
           <ol ref={listRef} className="relative flex-1 overflow-y-auto py-2">
             {steps.map((id, i) => {
               const n = byId.get(id);
               if (!n) return null;
-              const Icon = CATEGORY_ICON[n.category];
               const open = i === active;
               const passed = i < active;
               return (
@@ -142,12 +149,7 @@ export default function WorkflowViewer({ workflow, compact = false }: { workflow
                   <button type="button" onClick={() => go(i)} className={`relative flex w-full items-start gap-3 px-4 py-2 text-left transition-colors hover:bg-neutral ${open ? "bg-neutral" : ""}`}>
                     <span className={`grid size-6 shrink-0 place-items-center rounded-full border text-[11px] font-semibold transition-colors ${open || passed ? "border-accent bg-accent text-primary-fg" : "border-border bg-canvas text-muted"}`}>{i + 1}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className={`truncate text-[13px] ${open ? "font-semibold" : ""}`}>{n.name}</span>
-                        <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted">
-                          <Icon size={12} /> {CATEGORY_LABEL[n.category]}
-                        </span>
-                      </span>
+                      <span className={`block truncate text-[13px] ${open ? "font-semibold" : ""}`}>{n.name}</span>
                       <span className={`grid transition-all duration-300 ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
                         <span className="overflow-hidden">
                           <span className="mt-1 block text-[13px] leading-relaxed text-muted">{n.explain}</span>
