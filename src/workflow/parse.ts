@@ -347,11 +347,10 @@ function walkOrder(nodes: ShowNode[], edges: ShowEdge[]) {
 /* Entry point                                                         */
 /* ------------------------------------------------------------------ */
 
-function asRaw(data: unknown, warnings: string[]): Raw | string {
+function asRaw(data: unknown): Raw | string {
   let d = data;
   if (Array.isArray(d)) {
     if (!d.length) return "The file contains an empty list.";
-    if (d.length > 1) warnings.push(`The file holds ${d.length} workflows; imported the first one.`);
     d = d[0];
   }
   if (d && typeof d === "object" && "data" in d && !("nodes" in d)) d = (d as { data: unknown }).data;
@@ -362,17 +361,8 @@ function asRaw(data: unknown, warnings: string[]): Raw | string {
   return { name: r.name, nodes: r.nodes, connections: r.connections ?? {} };
 }
 
-export function parseN8n(text: string): ParseResult {
-  let data: unknown;
-  try {
-    data = JSON.parse(text);
-  } catch (e) {
-    return { ok: false, error: `Not valid JSON: ${(e as Error).message}` };
-  }
+function parseRaw(raw: Raw): ParseResult {
   const warnings: string[] = [];
-  const raw = asRaw(data, warnings);
-  if (typeof raw === "string") return { ok: false, error: raw };
-
   const real = raw.nodes.filter((n) => n && typeof n.type === "string" && typeof n.name === "string");
   const flow = real.filter((n) => n.type !== STICKY);
   if (!flow.length) return { ok: false, error: "The workflow has no nodes." };
@@ -463,6 +453,79 @@ export function parseN8n(text: string): ParseResult {
       importedAt: new Date().toISOString(),
     },
   };
+}
+
+function parseOne(data: unknown): ParseResult {
+  const raw = asRaw(data);
+  if (typeof raw === "string") return { ok: false, error: raw };
+  return parseRaw(raw);
+}
+
+export function parseN8n(text: string): ParseResult {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    return { ok: false, error: `Not valid JSON: ${(e as Error).message}` };
+  }
+  const res = parseOne(data);
+  if (res.ok && Array.isArray(data) && data.length > 1) {
+    return { ...res, warnings: [`The file holds ${data.length} workflows; imported the first one.`, ...res.warnings] };
+  }
+  return res;
+}
+
+export type BatchResult = { file: string; result: ParseResult };
+
+/**
+ * Parses many files at once. Each file yields one result per workflow it holds,
+ * so an array export becomes several workflows and one bad file doesn't stop the rest.
+ */
+export function parseN8nBatch(files: { name: string; text: string }[]): BatchResult[] {
+  const out: BatchResult[] = [];
+  for (const f of files) {
+    let data: unknown;
+    try {
+      data = JSON.parse(f.text);
+    } catch (e) {
+      out.push({ file: f.name, result: { ok: false, error: `Not valid JSON: ${(e as Error).message}` } });
+      continue;
+    }
+    const entries = Array.isArray(data) ? data : [data];
+    if (!entries.length) {
+      out.push({ file: f.name, result: { ok: false, error: "The file contains an empty list." } });
+      continue;
+    }
+    entries.forEach((entry, i) => {
+      const label = entries.length > 1 ? `${f.name} #${i + 1}` : f.name;
+      out.push({ file: label, result: parseOne(entry) });
+    });
+  }
+  return out;
+}
+
+/** Converts a GitHub /blob/ page URL to its raw file URL; other URLs are returned unchanged. */
+export function toRawUrl(input: string): string {
+  const trimmed = input.trim();
+  try {
+    const u = new URL(trimmed);
+    const parts = u.pathname.split("/").filter(Boolean);
+    if ((u.hostname === "github.com" || u.hostname === "www.github.com") && parts.length >= 5 && parts[2] === "blob") {
+      return `https://raw.githubusercontent.com/${parts[0]}/${parts[1]}/${parts[3]}/${parts.slice(4).join("/")}`;
+    }
+    return u.toString();
+  } catch {
+    return trimmed;
+  }
+}
+
+/** Returns a slug that isn't in `taken`, adding -2, -3… only when needed. */
+export function uniqueSlug(base: string, taken: Set<string>): string {
+  const root = slugify(base) || "workflow";
+  if (!taken.has(root)) return root;
+  let n = 2;
+  while (taken.has(`${root}-${n}`)) n++;
+  return `${root}-${n}`;
 }
 
 /** The copy that is saved and published: drops parameters unless showConfig is on. */

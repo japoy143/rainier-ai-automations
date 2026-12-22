@@ -55,7 +55,9 @@ export type ShowWorkflow = {
   slug: string;
   title: string;
   summary: string;
-  /** Title of the project in lib/data.ts this workflow belongs to, if any. */
+  /** Slug of the project this workflow belongs to (see lib/data.ts). Many workflows can share one project. */
+  projectSlug?: string;
+  /** Legacy link to a project by title (older data). Prefer projectSlug. */
   project?: string;
   showConfig: boolean;
   /** Show the workflow's n8n sticky notes on the diagram (off by default). */

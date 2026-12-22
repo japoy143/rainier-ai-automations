@@ -58,6 +58,7 @@ export type AutomationSkill = { title: string; desc: string };
 export type Project = {
   title: string;
   area: Area;
+  /** Client or context; empty for personal projects. */
   client: string;
   /** What was built. */
   summary: string;
@@ -79,6 +80,12 @@ export type Project = {
 };
 
 export type Metric = { value: string; label: string };
+
+/** A project stored outside lib/data.ts (admin-created, in Neon or public/projects.json). */
+export type SavedProject = Project & { slug: string };
+
+/** A project as shown on the site: built-in ones from PROJECTS plus admin-created ones. */
+export type SiteProject = SavedProject & { managed?: boolean };
 
 export type Service = { title: string; desc: string };
 
@@ -503,4 +510,16 @@ export const TAGS: string[] = [
 
 export function getProject(slug: string) {
   return PROJECTS.find((p) => slugify(p.title) === slug);
+}
+
+/** The hand-written PROJECTS with their slug, ready to merge with admin-created projects. */
+export function staticProjects(): SavedProject[] {
+  return PROJECTS.map((p) => ({ ...p, slug: slugify(p.title) }));
+}
+
+/** Built-in projects plus admin-created ones (a stored duplicate of a built-in slug is ignored). */
+export function mergeProjects(stored: SavedProject[]): SiteProject[] {
+  const base = staticProjects();
+  const taken = new Set(base.map((p) => p.slug));
+  return [...base, ...stored.filter((p) => !taken.has(p.slug)).map((p) => ({ ...p, managed: true }))];
 }

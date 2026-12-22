@@ -1,17 +1,45 @@
 import { ArrowDown, ArrowUp, CloudArrowUp, FileCode, FloppyDisk, PencilSimple, Plus, SignOut, Trash, UploadSimple, Warning } from "@phosphor-icons/react";
-import { useCallback, useEffect, useState, type DragEvent, type FormEvent } from "react";
-import { PROJECTS, slugify } from "../../lib/data";
+import { useCallback, useEffect, useMemo, useState, type DragEvent, type FormEvent } from "react";
+import { mergeProjects, slugify, staticProjects, type SavedProject } from "../../lib/data";
 import { CATEGORY_LABEL } from "../workflow/catalog";
-import { parseN8n, publishable } from "../workflow/parse";
-import { checkToken, getToken, loadFromDb, loadFromDevApi, loadFromFile, saveToDb, saveToDevApi, signIn, signOut } from "../workflow/store";
+import { parseN8nBatch, publishable, toRawUrl, uniqueSlug } from "../workflow/parse";
+import { workflowProject } from "../workflow/projectLink";
+import {
+  checkToken,
+  getToken,
+  loadFromDb,
+  loadFromDevApi,
+  loadFromFile,
+  loadProjectsFromDb,
+  loadProjectsFromDevApi,
+  loadProjectsFromFile,
+  saveProjectsToDb,
+  saveProjectsToDevApi,
+  saveToDb,
+  saveToDevApi,
+  signIn,
+  signOut,
+} from "../workflow/store";
 import type { ShowWorkflow } from "../workflow/types";
 import WorkflowViewer from "../workflow/WorkflowViewer";
+import ProjectsPanel from "./ProjectsPanel";
 
 type Status = { kind: "ok" | "error" | "info"; text: string } | null;
-/** db: saves to Neon through /api · file: dev server writes public/workflows.json · readonly: preview only */
+/** db: saves to Neon through /api · file: dev server writes public/*.json · readonly: preview only */
 type Mode = "loading" | "db" | "file" | "readonly";
+type View = "workflows" | "projects";
+type DraftItem = { key: string; workflow: ShowWorkflow; file?: string; warnings: string[] };
+type Failure = { file: string; error: string };
 
 const field = "input";
+
+function withProject(w: ShowWorkflow, projectSlug?: string): ShowWorkflow {
+  const copy = { ...w };
+  delete copy.project;
+  if (projectSlug) copy.projectSlug = projectSlug;
+  else delete copy.projectSlug;
+  return copy;
+}
 
 function SignIn({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState("");
@@ -50,12 +78,19 @@ function SignIn({ onDone }: { onDone: () => void }) {
 
 export default function AdminPage() {
   const [saved, setSaved] = useState<ShowWorkflow[]>([]);
+  const [savedProjects, setSavedProjects] = useState<SavedProject[]>([]);
   const [mode, setMode] = useState<Mode>("loading");
+  const [view, setView] = useState<View>("workflows");
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [fileItems, setFileItems] = useState<ShowWorkflow[]>([]);
-  const [draft, setDraft] = useState<ShowWorkflow | null>(null);
+  const [projectFileItems, setProjectFileItems] = useState<SavedProject[]>([]);
+  const [items, setItems] = useState<DraftItem[]>([]);
+  const [active, setActive] = useState(0);
   const [editing, setEditing] = useState<string | null>(null); // slug of the saved workflow being edited
+  const [projectPick, setProjectPick] = useState("");
+  const [failures, setFailures] = useState<Failure[]>([]);
   const [paste, setPaste] = useState("");
+  const [fetching, setFetching] = useState(false);
   const [status, setStatus] = useState<Status>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -67,6 +102,12 @@ export default function AdminPage() {
         if (list) {
           setSaved(list);
           setFileItems(await loadFromFile());
+          try {
+            setSavedProjects((await loadProjectsFromDb()) ?? []);
+            setProjectFileItems(await loadProjectsFromFile());
+          } catch (e) {
+            setStatus({ kind: "error", text: `Projects database error: ${(e as Error).message}` });
+          }
           setSignedIn(await checkToken());
           return setMode("db");
         }
@@ -77,24 +118,33 @@ export default function AdminPage() {
       }
       const list = await loadFromDevApi();
       if (list) setSaved(list);
+      const pList = await loadProjectsFromDevApi();
+      if (pList) setSavedProjects(pList);
+      else setSavedProjects(await loadProjectsFromFile());
       setMode(list ? "file" : "readonly");
     })();
   }, []);
 
   const canSave = mode === "file" || (mode === "db" && signedIn === true);
   const where = mode === "db" ? "the database" : "public/workflows.json";
+  const builtIn = useMemo(() => staticProjects(), []);
+  const allProjects = useMemo(() => mergeProjects(savedProjects), [savedProjects]);
+
+  const reportSaveError = (e: unknown) => {
+    const text = (e as Error).message;
+    if (text.startsWith("Your session expired")) {
+      signOut();
+      setSignedIn(false);
+    }
+    setStatus({ kind: "error", text: `Save failed: ${text}` });
+  };
 
   const persist = async (next: ShowWorkflow[], message: string) => {
     try {
       if (mode === "db") await saveToDb(next, getToken() ?? "");
       else await saveToDevApi(next);
     } catch (e) {
-      const text = (e as Error).message;
-      if (text.startsWith("Your session expired")) {
-        signOut();
-        setSignedIn(false);
-      }
-      setStatus({ kind: "error", text: `Save failed: ${text}` });
+      reportSaveError(e);
       return false;
     }
     setSaved(next);
@@ -102,51 +152,158 @@ export default function AdminPage() {
     return true;
   };
 
+  const persistProjects = async (next: SavedProject[], message: string) => {
+    try {
+      if (mode === "db") await saveProjectsToDb(next, getToken() ?? "");
+      else await saveProjectsToDevApi(next);
+    } catch (e) {
+      reportSaveError(e);
+      return false;
+    }
+    setSavedProjects(next);
+    setStatus({ kind: "ok", text: message });
+    return true;
+  };
+
   const missingFromDb = mode === "db" ? fileItems.filter((f) => !saved.some((w) => w.slug === f.slug)) : [];
+  const missingProjectsFromDb = mode === "db" ? projectFileItems.filter((p) => !savedProjects.some((x) => x.slug === p.slug)) : [];
 
-  const importText = useCallback((text: string) => {
-    const res = parseN8n(text);
-    if (!res.ok) return setStatus({ kind: "error", text: res.error });
-    setDraft(res.workflow);
+  const resetEditor = () => {
+    setItems([]);
+    setActive(0);
     setEditing(null);
-    setPaste("");
-    setStatus({
-      kind: "info",
-      text: `Imported ${res.workflow.nodes.length} nodes.${res.warnings.length ? ` ${res.warnings.join(" ")}` : ""} Review the text below, then save.`,
-    });
-  }, []);
+    setFailures([]);
+  };
+  const closeEditor = () => {
+    resetEditor();
+    setStatus(null);
+  };
 
-  const onFile = (file?: File) => file?.text().then(importText);
+  const importInputs = useCallback(
+    (inputs: { name: string; text: string }[]) => {
+      const results = parseN8nBatch(inputs);
+      const bad: Failure[] = [];
+      const next: DraftItem[] = [];
+      const taken = new Set(saved.map((w) => w.slug));
+      results.forEach((r, i) => {
+        if (!r.result.ok) {
+          bad.push({ file: r.file, error: r.result.error });
+          return;
+        }
+        const w = r.result.workflow;
+        const slug = uniqueSlug(w.slug, taken);
+        taken.add(slug);
+        next.push({
+          key: `${Date.now()}-${i}`,
+          workflow: withProject({ ...w, slug }, projectPick || undefined),
+          file: r.file,
+          warnings: r.result.warnings,
+        });
+      });
+      setFailures(bad);
+      if (!next.length) {
+        setStatus({ kind: "error", text: bad.length ? bad.map((b) => `${b.file}: ${b.error}`).join(" · ") : "Nothing to import." });
+        return;
+      }
+      setItems(next);
+      setActive(0);
+      setEditing(null);
+      setPaste("");
+      const picked = allProjects.find((p) => p.slug === projectPick)?.title;
+      setStatus({
+        kind: "info",
+        text: `Imported ${next.length} workflow${next.length > 1 ? "s" : ""}${picked ? ` for “${picked}”` : ""}. Review, then save.${
+          bad.length ? ` ${bad.length} file${bad.length > 1 ? "s" : ""} couldn't be imported.` : ""
+        }`,
+      });
+    },
+    [saved, projectPick, allProjects],
+  );
+
+  const importSource = async (raw: string) => {
+    const text = raw.trim();
+    if (!/^https?:\/\/\S+$/i.test(text)) return importInputs([{ name: "Pasted JSON", text }]);
+    setFetching(true);
+    setStatus({ kind: "info", text: "Fetching workflow from link…" });
+    try {
+      const url = toRawUrl(text);
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await res.text();
+      let name = "Linked workflow";
+      try {
+        name = decodeURIComponent(new URL(url).pathname.split("/").filter(Boolean).pop() || name);
+      } catch {
+        // keep the default name
+      }
+      importInputs([{ name, text: body }]);
+    } catch (e) {
+      setStatus({
+        kind: "error",
+        text: `Couldn't fetch that link: ${(e as Error).message}. Use the file's Raw URL or download the .json and upload it instead.`,
+      });
+    } finally {
+      setFetching(false);
+    }
+  };
+
+  const onFiles = (files: FileList | null) => {
+    const list = Array.from(files ?? []);
+    if (!list.length) return;
+    Promise.all(list.map(async (f) => ({ name: f.name, text: await f.text() }))).then(importInputs);
+  };
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDragging(false);
-    onFile(e.dataTransfer.files[0]);
+    onFiles(e.dataTransfer.files);
   };
 
-  const update = (patch: Partial<ShowWorkflow>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+  const draft = items[active]?.workflow ?? null;
+  const update = (patch: Partial<ShowWorkflow>) =>
+    setItems((list) => list.map((it, i) => (i === active ? { ...it, workflow: { ...it.workflow, ...patch } } : it)));
   const setExplain = (id: string, explain: string) =>
-    setDraft((d) => (d ? { ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, explain } : n)) } : d));
+    setItems((list) =>
+      list.map((it, i) =>
+        i === active ? { ...it, workflow: { ...it.workflow, nodes: it.workflow.nodes.map((n) => (n.id === id ? { ...n, explain } : n)) } } : it,
+      ),
+    );
+  const setProject = (projectSlug: string) =>
+    setItems((list) => list.map((it) => ({ ...it, workflow: withProject(it.workflow, projectSlug || undefined) })));
+
+  const editSaved = (w: ShowWorkflow) => {
+    setItems([{ key: w.slug, workflow: w, warnings: [] }]);
+    setActive(0);
+    setEditing(w.slug);
+    setFailures([]);
+    setStatus(null);
+  };
 
   const save = async () => {
-    if (!draft) return;
-    const slug = slugify(draft.slug || draft.title) || "workflow";
-    const clash = saved.find((w) => w.slug === slug && w.slug !== editing);
-    if (clash) return setStatus({ kind: "error", text: `Another workflow already uses the slug “${slug}”. Change the title or slug.` });
-    const item = publishable({ ...draft, slug });
-    const next = editing ? saved.map((w) => (w.slug === editing ? item : w)) : [...saved, item];
-    if (await persist(next, `Saved “${item.title}” to ${where}.`)) {
-      setDraft(null);
-      setEditing(null);
+    if (!items.length) return;
+    const slugs: string[] = [];
+    const prepared: ShowWorkflow[] = [];
+    for (const it of items) {
+      if (!it.workflow.title.trim()) return setStatus({ kind: "error", text: "Every workflow needs a title." });
+      const slug = slugify(it.workflow.slug || it.workflow.title) || "workflow";
+      if (slugs.includes(slug)) {
+        return setStatus({ kind: "error", text: `Two workflows in this import use the slug “${slug}”. Change one of their titles.` });
+      }
+      if (saved.some((w) => w.slug === slug && w.slug !== editing)) {
+        return setStatus({ kind: "error", text: `Another workflow already uses the slug “${slug}”. Change the title of “${it.workflow.title}”.` });
+      }
+      slugs.push(slug);
+      prepared.push(publishable({ ...it.workflow, slug }));
     }
+    const next = editing ? saved.map((w) => (w.slug === editing ? prepared[0] : w)) : [...saved, ...prepared];
+    const label = items.length > 1 ? `${items.length} workflows` : `“${prepared[0].title}”`;
+    const project = items.length > 1 ? workflowProject(prepared[0], allProjects)?.title : undefined;
+    if (await persist(next, `Saved ${label}${project ? ` to “${project}”` : ""} to ${where}.`)) resetEditor();
   };
 
   const remove = (w: ShowWorkflow) => {
     if (!confirm(`Delete “${w.title}” from the site?`)) return;
     persist(saved.filter((x) => x.slug !== w.slug), `Deleted “${w.title}”.`);
-    if (editing === w.slug) {
-      setDraft(null);
-      setEditing(null);
-    }
+    if (editing === w.slug) resetEditor();
   };
 
   const move = (i: number, by: number) => {
@@ -156,7 +313,28 @@ export default function AdminPage() {
     persist(next, "Order updated.");
   };
 
+  const groups: { key: string; title: string; entries: { w: ShowWorkflow; i: number }[] }[] = [];
+  saved.forEach((w, i) => {
+    const p = workflowProject(w, allProjects);
+    const legacy = !p && !w.projectSlug && w.project ? w.project : undefined;
+    const key = p?.slug ?? (legacy ? `legacy:${legacy}` : "__none");
+    const title = p?.title ?? legacy ?? "No project";
+    let g = groups.find((x) => x.key === key);
+    if (!g) {
+      g = { key, title, entries: [] };
+      groups.push(g);
+    }
+    g.entries.push({ w, i });
+  });
+
   const byId = new Map(draft?.nodes.map((n) => [n.id, n]));
+  const draftProjectSlug = draft ? (workflowProject(draft, allProjects)?.slug ?? "") : "";
+  const batchProjectTitle = items[0] ? workflowProject(items[0].workflow, allProjects)?.title : undefined;
+  const saveLabel = editing
+    ? "Save changes"
+    : items.length > 1
+      ? `Add ${items.length} workflows${batchProjectTitle ? ` to ${batchProjectTitle}` : ""}`
+      : "Add to site";
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -197,10 +375,31 @@ export default function AdminPage() {
             <Warning size={18} className="mt-0.5 shrink-0" />
             <p>
               Saving isn't set up here. Add <code className="font-mono">DATABASE_URL</code> and <code className="font-mono">ADMIN_PASSWORD</code> to <code className="font-mono">.env.local</code> (see{" "}
-              <code className="font-mono">.env.example</code>), or run <code className="font-mono">npm run dev</code> to save to <code className="font-mono">public/workflows.json</code>. You can still preview an import.
+              <code className="font-mono">.env.example</code>), or run <code className="font-mono">npm run dev</code> to save to <code className="font-mono">public/workflows.json</code> and <code className="font-mono">public/projects.json</code>. You can still preview an import.
             </p>
           </div>
         )}
+
+        <div className="mb-8 flex gap-1 border-b border-border-muted" role="tablist" aria-label="Admin sections">
+          {(["workflows", "projects"] as const).map((v) => {
+            const on = view === v;
+            return (
+              <button key={v} type="button" role="tab" aria-selected={on} onClick={() => { setView(v); setStatus(null); }} className={`relative px-3 pt-1 pb-2.5 text-sm capitalize ${on ? "font-semibold" : "text-fg hover:text-accent"}`}>
+                {v} <span className="counter">{v === "workflows" ? saved.length : allProjects.length}</span>
+                {on && <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-accent" />}
+              </button>
+            );
+          })}
+        </div>
+
+        {status && (
+          <p className={`mb-5 rounded-lg px-4 py-3 text-sm ${status.kind === "error" ? "bg-subtle text-danger border border-danger/40" : status.kind === "ok" ? "bg-subtle text-success border border-success/40" : "bg-subtle text-fg border border-border"}`} role="status">
+            {status.text}
+          </p>
+        )}
+
+        {view === "workflows" ? (
+        <>
         {canSave && missingFromDb.length > 0 && (
           <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-subtle p-4 text-sm">
             <p>
@@ -211,43 +410,63 @@ export default function AdminPage() {
             </button>
           </div>
         )}
+        {failures.length > 0 && (
+          <div className="mb-5 rounded-lg border border-danger/40 bg-subtle px-4 py-3 text-sm">
+            <p className="font-semibold text-danger">
+              {failures.length} file{failures.length > 1 ? "s" : ""} couldn't be imported
+            </p>
+            <ul className="mt-1.5 space-y-1">
+              {failures.map((f, i) => (
+                <li key={`${f.file}-${i}`}>
+                  <code className="font-mono text-xs">{f.file}</code> — {f.error}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div className="grid gap-8 lg:grid-cols-[320px_1fr]">
           {/* Saved workflows */}
           <aside>
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold text-muted">On the site ({saved.length})</h2>
-              {draft && (
-                <button type="button" onClick={() => { setDraft(null); setEditing(null); }} className="flex items-center gap-1 text-xs text-fg hover:text-accent">
+              <h2 className="text-xs font-semibold text-muted">Workflows on the site ({saved.length})</h2>
+              {items.length > 0 && (
+                <button type="button" onClick={closeEditor} className="flex items-center gap-1 text-xs text-fg hover:text-accent">
                   <Plus size={13} /> New import
                 </button>
               )}
             </div>
-            <ul className="mt-3 space-y-2">
-              {saved.length === 0 && <li className="rounded-md border border-dashed border-border p-4 text-sm text-muted">Nothing yet. Import a workflow to get started.</li>}
-              {saved.map((w, i) => (
-                <li key={w.slug} className={`rounded-md border bg-canvas p-3 ${editing === w.slug ? "border-accent" : "border-border"}`}>
-                  <p className="font-medium leading-tight">{w.title}</p>
-                  <p className="mt-1 font-mono text-[10px] text-muted">
-                    {w.nodes.length} nodes{w.project ? ` · ${w.project}` : " · not linked to a project"}
-                  </p>
-                  <div className="mt-2 flex gap-1">
-                    <button type="button" className="rounded p-1.5 text-fg hover:bg-neutral" onClick={() => { setDraft(w); setEditing(w.slug); setStatus(null); }} aria-label="Edit">
-                      <PencilSimple size={14} />
-                    </button>
-                    <button type="button" className="rounded p-1.5 text-fg hover:bg-neutral disabled:opacity-30" disabled={i === 0 || !canSave} onClick={() => move(i, -1)} aria-label="Move up">
-                      <ArrowUp size={14} />
-                    </button>
-                    <button type="button" className="rounded p-1.5 text-fg hover:bg-neutral disabled:opacity-30" disabled={i === saved.length - 1 || !canSave} onClick={() => move(i, 1)} aria-label="Move down">
-                      <ArrowDown size={14} />
-                    </button>
-                    <button type="button" className="ml-auto rounded p-1.5 text-fg hover:bg-neutral hover:text-danger disabled:opacity-30" disabled={!canSave} onClick={() => remove(w)} aria-label="Delete">
-                      <Trash size={14} />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {saved.length === 0 && <p className="mt-3 rounded-md border border-dashed border-border p-4 text-sm text-muted">Nothing yet. Import a workflow to get started.</p>}
+            {groups.map((g) => (
+              <div key={g.key} className="mt-4">
+                <p className="flex items-center gap-2 px-1 text-[10px] font-semibold tracking-wide text-muted uppercase">
+                  <span className="truncate">{g.title}</span>
+                  <span className="counter">{g.entries.length}</span>
+                </p>
+                <ul className="mt-2 space-y-2">
+                  {g.entries.map(({ w, i }) => (
+                    <li key={w.slug} className={`rounded-md border bg-canvas p-3 ${editing === w.slug ? "border-accent" : "border-border"}`}>
+                      <p className="font-medium leading-tight">{w.title}</p>
+                      <p className="mt-1 font-mono text-[10px] text-muted">{w.nodes.length} nodes</p>
+                      <div className="mt-2 flex gap-1">
+                        <button type="button" className="rounded p-1.5 text-fg hover:bg-neutral" onClick={() => editSaved(w)} aria-label="Edit">
+                          <PencilSimple size={14} />
+                        </button>
+                        <button type="button" className="rounded p-1.5 text-fg hover:bg-neutral disabled:opacity-30" disabled={i === 0 || !canSave} onClick={() => move(i, -1)} aria-label="Move up">
+                          <ArrowUp size={14} />
+                        </button>
+                        <button type="button" className="rounded p-1.5 text-fg hover:bg-neutral disabled:opacity-30" disabled={i === saved.length - 1 || !canSave} onClick={() => move(i, 1)} aria-label="Move down">
+                          <ArrowDown size={14} />
+                        </button>
+                        <button type="button" className="ml-auto rounded p-1.5 text-fg hover:bg-neutral hover:text-danger disabled:opacity-30" disabled={!canSave} onClick={() => remove(w)} aria-label="Delete">
+                          <Trash size={14} />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
             <p className="mt-6 text-xs leading-relaxed text-muted">
               {mode === "db" ? (
                 <>Saved to your Neon database. Changes show on the live site straight away.</>
@@ -260,14 +479,20 @@ export default function AdminPage() {
           </aside>
 
           <section className="min-w-0">
-            {status && (
-              <p className={`mb-5 rounded-lg px-4 py-3 text-sm ${status.kind === "error" ? "bg-subtle text-danger border border-danger/40" : status.kind === "ok" ? "bg-subtle text-success border border-success/40" : "bg-subtle text-fg border border-border"}`} role="status">
-                {status.text}
-              </p>
-            )}
-
             {!draft ? (
               <div className="grid gap-5">
+                <label className="grid gap-1.5 rounded-md border border-border bg-canvas p-4 text-sm">
+                  <span className="text-xs font-semibold text-muted">Project</span>
+                  <select className={field} value={projectPick} onChange={(e) => setProjectPick(e.target.value)}>
+                    <option value="">— No project —</option>
+                    {allProjects.map((p) => (
+                      <option key={p.slug} value={p.slug}>
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-xs text-muted">Every workflow you upload here is linked to this project as one group. Create projects in the Projects tab. You can change it before saving.</span>
+                </label>
                 <label
                   onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                   onDragLeave={() => setDragging(false)}
@@ -275,33 +500,71 @@ export default function AdminPage() {
                   className={`flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed px-6 py-14 text-center transition ${dragging ? "border-accent bg-accent-subtle" : "border-border bg-subtle hover:border-muted"}`}
                 >
                   <UploadSimple size={36} className="text-muted" />
-                  <span className="mt-3 text-xl font-semibold">Drop an n8n workflow here</span>
-                  <span className="mt-2 max-w-md text-sm text-muted">In n8n, open the workflow → ⋯ menu → Download. The .json file goes here. Credentials, webhook IDs and pinned data are stripped on import.</span>
-                  <input type="file" accept=".json,application/json" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
+                  <span className="mt-3 text-xl font-semibold">Drop n8n workflow files here</span>
+                  <span className="mt-2 max-w-md text-sm text-muted">Drop one or many .json exports, or click to choose files. In n8n: open the workflow → ⋯ menu → Download. Credentials, webhook IDs and pinned data are stripped on import.</span>
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    multiple
+                    className="sr-only"
+                    onChange={(e) => {
+                      onFiles(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
                 </label>
                 <div className="rounded-md border border-border bg-canvas p-4">
                   <label className="text-xs font-semibold text-muted" htmlFor="paste">
-                    Or paste JSON (select all nodes in n8n and copy)
+                    Or paste JSON, or a GitHub / Raw link to a workflow .json file
                   </label>
-                  <textarea id="paste" value={paste} onChange={(e) => setPaste(e.target.value)} rows={6} className={`${field} mt-2 font-mono text-xs`} placeholder='{"name": "…", "nodes": [ … ], "connections": { … }}' />
-                  <button type="button" disabled={!paste.trim()} onClick={() => importText(paste)} className="btn-primary mt-3">
-                    <FileCode size={15} /> Import
+                  <textarea id="paste" value={paste} onChange={(e) => setPaste(e.target.value)} rows={6} className={`${field} mt-2 font-mono text-xs`} placeholder='{"name": "…", "nodes": [ … ], "connections": { … }}&#10;or https://github.com/user/repo/blob/main/workflow.json' />
+                  <button type="button" disabled={!paste.trim() || fetching} onClick={() => importSource(paste)} className="btn-primary mt-3">
+                    <FileCode size={15} /> {fetching ? "Fetching…" : "Import"}
                   </button>
                 </div>
               </div>
             ) : (
               <div className="grid gap-8">
+                {items.length > 1 && (
+                  <div className="rounded-md border border-border bg-canvas p-4">
+                    <h3 className="text-xs font-semibold text-muted">Workflows in this import ({items.length})</h3>
+                    <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Workflows in this import">
+                      {items.map((it, i) => (
+                        <button
+                          key={it.key}
+                          type="button"
+                          role="tab"
+                          aria-selected={i === active}
+                          onClick={() => setActive(i)}
+                          className={`rounded-full border px-3 py-1 text-xs transition-colors ${i === active ? "border-accent bg-accent-subtle font-semibold text-accent" : "border-border text-fg hover:bg-neutral"}`}
+                        >
+                          {it.workflow.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {items[active]?.file && (
+                  <p className="-mt-4 font-mono text-[11px] text-muted">
+                    From {items[active].file}
+                    {items[active].warnings.length > 0 ? ` · ${items[active].warnings.join(" ")}` : ""}
+                  </p>
+                )}
+
                 <div className="grid gap-4 rounded-md border border-border bg-canvas p-5 md:grid-cols-2">
                   <label className="grid gap-1.5 text-sm">
                     <span className="text-xs font-semibold text-muted">Title</span>
                     <input className={field} value={draft.title} onChange={(e) => update({ title: e.target.value, slug: editing ? draft.slug : slugify(e.target.value) })} />
                   </label>
                   <label className="grid gap-1.5 text-sm">
-                    <span className="text-xs font-semibold text-muted">Show on project card</span>
-                    <select className={field} value={draft.project ?? ""} onChange={(e) => update({ project: e.target.value || undefined })}>
+                    <span className="text-xs font-semibold text-muted">
+                      Project{items.length > 1 ? ` (all ${items.length} workflows)` : ""}
+                    </span>
+                    <select className={field} value={draftProjectSlug} onChange={(e) => setProject(e.target.value)}>
                       <option value="">— Only in the workflows section —</option>
-                      {PROJECTS.map((p) => (
-                        <option key={p.title} value={p.title}>
+                      {allProjects.map((p) => (
+                        <option key={p.slug} value={p.slug}>
                           {p.title}
                         </option>
                       ))}
@@ -334,7 +597,7 @@ export default function AdminPage() {
 
                 <div>
                   <h3 className="text-xs font-semibold mb-3 text-muted">Live preview</h3>
-                  <WorkflowViewer key={`${draft.importedAt}${draft.showConfig}${draft.showNotes}`} workflow={draft} compact />
+                  <WorkflowViewer key={`${items[active]?.key}${draft.showConfig}${draft.showNotes}`} workflow={draft} compact />
                 </div>
 
                 <div className="rounded-md border border-border bg-canvas p-5">
@@ -365,17 +628,33 @@ export default function AdminPage() {
                 </div>
 
                 <div className="sticky bottom-4 z-10 flex items-center justify-end gap-3 rounded-md border border-border bg-canvas/90 p-3 shadow-lg backdrop-blur">
-                  <button type="button" onClick={() => { setDraft(null); setEditing(null); setStatus(null); }} className="btn">
+                  <button type="button" onClick={closeEditor} className="btn">
                     Cancel
                   </button>
-                  <button type="button" onClick={save} disabled={!canSave || !draft.title.trim()} className="btn-primary">
-                    <FloppyDisk size={15} /> {editing ? "Save changes" : "Add to site"}
+                  <button type="button" onClick={save} disabled={!canSave || items.some((it) => !it.workflow.title.trim())} className="btn-primary">
+                    <FloppyDisk size={15} /> {saveLabel}
                   </button>
                 </div>
               </div>
             )}
           </section>
         </div>
+        </>
+        ) : (
+        <>
+        {canSave && missingProjectsFromDb.length > 0 && (
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-subtle p-4 text-sm">
+            <p>
+              <code className="font-mono">public/projects.json</code> has {missingProjectsFromDb.length} project{missingProjectsFromDb.length > 1 ? "s" : ""} that {missingProjectsFromDb.length > 1 ? "aren't" : "isn't"} in the database yet ({missingProjectsFromDb.map((p) => p.title).join(", ")}).
+            </p>
+            <button type="button" className="btn" onClick={() => persistProjects([...savedProjects, ...missingProjectsFromDb], `Copied ${missingProjectsFromDb.length} project(s) to the database.`)}>
+              <CloudArrowUp size={15} /> Copy projects to database
+            </button>
+          </div>
+        )}
+        <ProjectsPanel stored={savedProjects} builtIn={builtIn} all={allProjects} workflows={saved} canSave={canSave} onSave={persistProjects} />
+        </>
+        )}
         </>
         )}
       </main>

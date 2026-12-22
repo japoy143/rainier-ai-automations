@@ -98,6 +98,7 @@ function validate(data: unknown): Item[] | string {
     if (seen.has(w.slug)) return `Duplicate slug: ${w.slug}`;
     seen.add(w.slug);
     if (typeof w.title !== "string" || !w.title.trim()) return `Workflow “${w.slug}” needs a title.`;
+    if (w.project !== undefined && (typeof w.project !== "string" || !w.project.trim())) return `Workflow “${w.slug}” has an invalid project.`;
     if (!Array.isArray(w.nodes)) return `Workflow “${w.slug}” has no nodes.`;
   }
   return data as Item[];
@@ -134,6 +135,87 @@ export async function handleWorkflows(req: Request, env: ApiEnv): Promise<Respon
           (w, i) => sql`
             insert into workflows (slug, position, title, data)
             values (${w.slug}, ${i}, ${w.title}, ${JSON.stringify(w)}::jsonb)
+            on conflict (slug) do update
+              set position = excluded.position, title = excluded.title, data = excluded.data, updated_at = now()`,
+        ),
+      ]);
+      return json(200, { ok: true });
+    }
+
+    return json(405, { error: "Method not allowed" });
+  } catch (e) {
+    return json(500, { error: `Database error: ${(e as Error).message}` });
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Projects (separate from workflows; created in /admin)               */
+/* ------------------------------------------------------------------ */
+
+let projectsSchemaReady: Promise<unknown> | null = null;
+function ensureProjectsSchema(sql: NeonQueryFunction<false, false>) {
+  projectsSchemaReady ??= sql`
+    create table if not exists projects (
+      slug        text primary key,
+      position    integer     not null default 0,
+      title       text        not null,
+      data        jsonb       not null,
+      updated_at  timestamptz not null default now()
+    )`.catch((e) => {
+    projectsSchemaReady = null;
+    throw e;
+  });
+  return projectsSchemaReady;
+}
+
+type ProjectItem = { slug: string; title: string; area?: unknown; tools?: unknown } & Record<string, unknown>;
+
+function validateProjects(data: unknown): ProjectItem[] | string {
+  if (!Array.isArray(data)) return "Expected a list of projects.";
+  const seen = new Set<string>();
+  for (const p of data as ProjectItem[]) {
+    if (!p || typeof p !== "object") return "Each project must be an object.";
+    if (typeof p.slug !== "string" || !SLUG.test(p.slug) || p.slug.length > 120) return `Invalid slug: ${String(p.slug)}`;
+    if (seen.has(p.slug)) return `Duplicate slug: ${p.slug}`;
+    seen.add(p.slug);
+    if (typeof p.title !== "string" || !p.title.trim()) return `Project “${p.slug}” needs a title.`;
+    if (p.area !== undefined && (typeof p.area !== "string" || !p.area.trim())) return `Project “${p.slug}” has an invalid area.`;
+    if (p.tools !== undefined && !Array.isArray(p.tools)) return `Project “${p.slug}” has invalid tools.`;
+  }
+  return data as ProjectItem[];
+}
+
+/** GET → admin-created projects (public). PUT [projects] → replace all (admin only). */
+export async function handleProjects(req: Request, env: ApiEnv): Promise<Response> {
+  if (!env.DATABASE_URL) return json(503, { error: "DATABASE_URL is not set on the server." });
+  const sql = neon(env.DATABASE_URL);
+  try {
+    await ensureProjectsSchema(sql);
+
+    if (req.method === "GET") {
+      const rows = (await sql`select data from projects order by position, slug`) as { data: unknown }[];
+      return json(200, rows.map((r) => r.data));
+    }
+
+    if (req.method === "PUT") {
+      if (!(await isAdmin(req, env))) return json(401, { error: "Not signed in." });
+      const text = await req.text();
+      if (text.length > MAX_BODY) return json(413, { error: "Too large." });
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        return json(400, { error: "Invalid JSON." });
+      }
+      const items = validateProjects(parsed);
+      if (typeof items === "string") return json(400, { error: items });
+      const slugs = items.map((p) => p.slug);
+      await sql.transaction([
+        sql`delete from projects where not (slug = any(${slugs}::text[]))`,
+        ...items.map(
+          (p, i) => sql`
+            insert into projects (slug, position, title, data)
+            values (${p.slug}, ${i}, ${p.title}, ${JSON.stringify(p)}::jsonb)
             on conflict (slug) do update
               set position = excluded.position, title = excluded.title, data = excluded.data, updated_at = now()`,
         ),

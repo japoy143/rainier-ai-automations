@@ -1,11 +1,11 @@
 import { X } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { PROJECTS } from "../../lib/data";
+import type { SiteProject } from "../../lib/data";
 import { AREA_DOT, projectAnchor, type NavEntry } from "./nav";
 
-function SidebarBody({ entries, active, onNavigate }: { entries: NavEntry[]; active: string; onNavigate: () => void }) {
+function SidebarBody({ entries, projects: allProjects, active, onNavigate }: { entries: NavEntry[]; projects: SiteProject[]; active: string; onNavigate: () => void }) {
   const [filter, setFilter] = useState("");
-  const projects = PROJECTS.filter((p) => p.title.toLowerCase().includes(filter.trim().toLowerCase()));
+  const projects = allProjects.filter((p) => p.title.toLowerCase().includes(filter.trim().toLowerCase()));
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -25,7 +25,7 @@ function SidebarBody({ entries, active, onNavigate }: { entries: NavEntry[]; act
                 >
                   <Icon size={16} className={on ? "text-fg" : "text-muted"} />
                   <span className="flex-1">{e.label}</span>
-                  {e.id === "projects" && <span className="counter">{PROJECTS.length}</span>}
+                  {e.id === "projects" && <span className="counter">{allProjects.length}</span>}
                 </a>
               </li>
             );
@@ -38,8 +38,8 @@ function SidebarBody({ entries, active, onNavigate }: { entries: NavEntry[]; act
         <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a project…" className="input mb-2 h-7 py-1 text-xs" aria-label="Find a project" />
         <ul className="space-y-0.5">
           {projects.map((p) => (
-            <li key={p.title}>
-              <a href={`#${projectAnchor(p.title)}`} onClick={onNavigate} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors hover:bg-neutral">
+            <li key={p.slug}>
+              <a href={`#${projectAnchor(p.slug)}`} onClick={onNavigate} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors hover:bg-neutral">
                 <span className="size-2.5 shrink-0 rounded-full" style={{ background: AREA_DOT[p.area] }} />
                 <span className="truncate">{p.title}</span>
               </a>
@@ -52,9 +52,9 @@ function SidebarBody({ entries, active, onNavigate }: { entries: NavEntry[]; act
   );
 }
 
-type Props = { entries: NavEntry[]; active: string; open: boolean; onClose: () => void };
+type Props = { entries: NavEntry[]; projects: SiteProject[]; active: string; open: boolean; onClose: () => void };
 
-export default function Sidebar({ entries, active, open, onClose }: Props) {
+export default function Sidebar({ entries, projects, active, open, onClose }: Props) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -65,7 +65,7 @@ export default function Sidebar({ entries, active, open, onClose }: Props) {
   return (
     <>
       <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-72 shrink-0 overflow-y-auto border-r border-border lg:block">
-        <SidebarBody entries={entries} active={active} onNavigate={() => {}} />
+        <SidebarBody entries={entries} projects={projects} active={active} onNavigate={() => {}} />
       </aside>
 
       {/* Mobile drawer */}
@@ -83,7 +83,7 @@ export default function Sidebar({ entries, active, open, onClose }: Props) {
               <X size={16} />
             </button>
           </div>
-          <SidebarBody entries={entries} active={active} onNavigate={onClose} />
+          <SidebarBody entries={entries} projects={projects} active={active} onNavigate={onClose} />
         </div>
       </div>
     </>

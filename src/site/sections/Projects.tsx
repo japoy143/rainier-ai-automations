@@ -1,12 +1,16 @@
-import { ArrowSquareOut, BookBookmark, CheckCircle, Folders, Play, X } from "@phosphor-icons/react";
+import { ArrowSquareOut, BookBookmark, CheckCircle, FlowArrow, Folders, Play, X } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { AREAS, PROJECTS, type Area, type Project } from "../../../lib/data";
+import { AREAS, type Area, type SiteProject } from "../../../lib/data";
+import { workflowProjectSlug } from "../../workflow/projectLink";
 import type { ShowWorkflow } from "../../workflow/types";
 import WorkflowViewer from "../../workflow/WorkflowViewer";
 import { AREA_DOT, projectAnchor } from "../nav";
 import SectionTitle from "../SectionTitle";
 
-function WorkflowDialog({ workflow, onClose }: { workflow: ShowWorkflow; onClose: () => void }) {
+function WorkflowDialog({ workflows, projectTitle, onClose }: { workflows: ShowWorkflow[]; projectTitle?: string; onClose: () => void }) {
+  const [pick, setPick] = useState(0);
+  const current = workflows[Math.min(pick, workflows.length - 1)];
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
@@ -18,27 +22,49 @@ function WorkflowDialog({ workflow, onClose }: { workflow: ShowWorkflow; onClose
     };
   }, [onClose]);
 
+  if (!current) return null;
+
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-3 sm:p-8" role="dialog" aria-modal="true" aria-label={workflow.title} onClick={onClose}>
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-3 sm:p-8" role="dialog" aria-modal="true" aria-label={projectTitle ?? current.title} onClick={onClose}>
       <div className="mx-auto max-w-6xl rounded-xl border border-border bg-canvas" style={{ boxShadow: "var(--overlay-shadow)" }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-3">
-          <h3 className="font-semibold">How “{workflow.project ?? workflow.title}” works</h3>
+          <h3 className="font-semibold">How “{projectTitle ?? current.project ?? current.title}” works</h3>
           <button type="button" onClick={onClose} className="btn-invisible" aria-label="Close" autoFocus>
             <X size={16} />
           </button>
         </div>
+        {workflows.length > 1 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border px-4 py-2" role="tablist" aria-label="Workflows in this project">
+            {workflows.map((w, i) => {
+              const on = i === pick;
+              return (
+                <button
+                  key={w.slug}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setPick(i)}
+                  className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors ${on ? "border-accent bg-accent-subtle font-semibold text-accent" : "border-border text-fg hover:bg-neutral"}`}
+                >
+                  <FlowArrow size={12} className="shrink-0" />
+                  {w.title}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="p-4">
-          <WorkflowViewer workflow={workflow} />
+          <WorkflowViewer key={current.slug} workflow={current} />
         </div>
       </div>
     </div>
   );
 }
 
-function ProjectCard({ p, workflow, onOpen }: { p: Project; workflow?: ShowWorkflow; onOpen: () => void }) {
+function ProjectCard({ p, workflows, onOpen }: { p: SiteProject; workflows: ShowWorkflow[]; onOpen: () => void }) {
   const main = p.links?.[0];
   return (
-    <article id={projectAnchor(p.title)} className="box flex scroll-mt-24 flex-col p-4">
+    <article id={projectAnchor(p.slug)} className="box flex scroll-mt-24 flex-col p-4">
       <div className="flex items-start gap-2">
         <BookBookmark size={16} className="mt-0.5 shrink-0 text-muted" />
         <h3 className="min-w-0 flex-1 font-semibold">
@@ -52,7 +78,7 @@ function ProjectCard({ p, workflow, onOpen }: { p: Project; workflow?: ShowWorkf
         </h3>
         <span className="label shrink-0">{p.area}</span>
       </div>
-      <p className="mt-0.5 ml-6 text-xs text-muted">{p.client}</p>
+      {p.client && <p className="mt-0.5 ml-6 text-xs text-muted">{p.client}</p>}
 
       {p.image && <img src={p.image} alt="" loading="lazy" className="mt-3 aspect-video w-full rounded-md border border-border object-cover" />}
       <p className="mt-3 text-muted">{p.summary}</p>
@@ -93,9 +119,9 @@ function ProjectCard({ p, workflow, onOpen }: { p: Project; workflow?: ShowWorkf
             <ArrowSquareOut size={13} /> {l.label}
           </a>
         ))}
-        {workflow && (
+        {workflows.length > 0 && (
           <button type="button" onClick={onOpen} className="btn ml-auto h-7 text-xs">
-            <Play size={12} weight="fill" /> See how it works
+            <Play size={12} weight="fill" /> See how it works{workflows.length > 1 ? ` (${workflows.length})` : ""}
           </button>
         )}
       </div>
@@ -103,10 +129,10 @@ function ProjectCard({ p, workflow, onOpen }: { p: Project; workflow?: ShowWorkf
   );
 }
 
-export default function Projects({ workflows }: { workflows: ShowWorkflow[] }) {
+export default function Projects({ workflows, projects }: { workflows: ShowWorkflow[]; projects: SiteProject[] }) {
   const [area, setArea] = useState<Area | "All">("All");
-  const [open, setOpen] = useState<ShowWorkflow | null>(null);
-  const shown = area === "All" ? PROJECTS : PROJECTS.filter((p) => p.area === area);
+  const [open, setOpen] = useState<{ projectTitle: string; workflows: ShowWorkflow[] } | null>(null);
+  const shown = area === "All" ? projects : projects.filter((p) => p.area === area);
 
   return (
     <section id="projects">
@@ -114,7 +140,7 @@ export default function Projects({ workflows }: { workflows: ShowWorkflow[] }) {
 
       <div className="mb-4 flex gap-1 overflow-x-auto border-b border-border-muted" role="tablist" aria-label="Filter projects by area">
         {(["All", ...AREAS] as const).map((a) => {
-          const count = a === "All" ? PROJECTS.length : PROJECTS.filter((p) => p.area === a).length;
+          const count = a === "All" ? projects.length : projects.filter((p) => p.area === a).length;
           const on = a === area;
           return (
             <button key={a} type="button" role="tab" aria-selected={on} onClick={() => setArea(a)} className={`relative flex shrink-0 items-center gap-2 px-2 pt-1 pb-2.5 ${on ? "font-semibold" : "text-fg"}`}>
@@ -131,11 +157,11 @@ export default function Projects({ workflows }: { workflows: ShowWorkflow[] }) {
 
       <div className="grid gap-4 md:grid-cols-2">
         {shown.map((p) => {
-          const w = workflows.find((x) => x.project === p.title);
-          return <ProjectCard key={p.title} p={p} workflow={w} onOpen={() => w && setOpen(w)} />;
+          const w = workflows.filter((x) => workflowProjectSlug(x, projects) === p.slug);
+          return <ProjectCard key={p.slug} p={p} workflows={w} onOpen={() => setOpen({ projectTitle: p.title, workflows: w })} />;
         })}
       </div>
-      {open && <WorkflowDialog workflow={open} onClose={() => setOpen(null)} />}
+      {open && <WorkflowDialog workflows={open.workflows} projectTitle={open.projectTitle} onClose={() => setOpen(null)} />}
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { mergeProjects } from "../lib/data";
 import Header from "./site/Header";
 import { navEntries } from "./site/nav";
 import About from "./site/sections/About";
@@ -12,12 +13,14 @@ import Skills from "./site/sections/Skills";
 import Workflows from "./site/sections/Workflows";
 import Sidebar from "./site/Sidebar";
 import { useActiveSection } from "./site/useActiveSection";
-import { useWorkflows } from "./workflow/useWorkflows";
+import { useManagedProjects, useWorkflows } from "./workflow/useWorkflows";
 
 const AdminPage = lazy(() => import("./admin/AdminPage"));
 
 function Portfolio() {
   const workflows = useWorkflows();
+  const managed = useManagedProjects();
+  const projects = useMemo(() => mergeProjects(managed), [managed]);
   const has = workflows.length > 0;
   const entries = useMemo(() => navEntries(has), [has]);
   const active = useActiveSection(entries.map((e) => e.id));
@@ -26,16 +29,16 @@ function Portfolio() {
 
   return (
     <>
-      <Header entries={entries} onMenu={() => setMenu(true)} />
+      <Header entries={entries} projects={projects} onMenu={() => setMenu(true)} />
       <div className="flex">
-        <Sidebar entries={entries} active={active} open={menu} onClose={closeMenu} />
+        <Sidebar entries={entries} projects={projects} active={active} open={menu} onClose={closeMenu} />
         <main className="min-w-0 flex-1">
           <div className="mx-auto max-w-[1100px] space-y-14 px-4 py-8 md:px-8 lg:py-10">
             <Overview />
             <About />
             <Services />
-            {has && <Workflows workflows={workflows} />}
-            <Projects workflows={workflows} />
+            {has && <Workflows workflows={workflows} projects={projects} />}
+            <Projects workflows={workflows} projects={projects} />
             <Skills />
             <Experience />
             <Contact />

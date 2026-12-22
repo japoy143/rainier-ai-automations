@@ -1,13 +1,13 @@
 import { ArrowElbowDownLeft, Folders, List, MagnifyingGlass, Moon, Sun } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PROJECTS } from "../../lib/data";
+import type { SiteProject } from "../../lib/data";
 import me from "../me.jpg";
 import { setTheme, useTheme } from "../theme";
 import { HANDLE, projectAnchor, type NavEntry } from "./nav";
 
 type Item = { id: string; label: string; group: string; icon: NavEntry["icon"] };
 
-function CommandPalette({ entries, onClose }: { entries: NavEntry[]; onClose: () => void }) {
+function CommandPalette({ entries, projects, onClose }: { entries: NavEntry[]; projects: SiteProject[]; onClose: () => void }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -15,9 +15,9 @@ function CommandPalette({ entries, onClose }: { entries: NavEntry[]; onClose: ()
   const all = useMemo<Item[]>(
     () => [
       ...entries.map((e) => ({ ...e, group: "Sections" })),
-      ...PROJECTS.map((p) => ({ id: projectAnchor(p.title), label: p.title, group: "Projects", icon: Folders })),
+      ...projects.map((p) => ({ id: projectAnchor(p.slug), label: p.title, group: "Projects", icon: Folders })),
     ],
-    [entries],
+    [entries, projects],
   );
   const items = all.filter((i) => i.label.toLowerCase().includes(q.trim().toLowerCase()));
 
@@ -86,7 +86,7 @@ function CommandPalette({ entries, onClose }: { entries: NavEntry[]; onClose: ()
   );
 }
 
-export default function Header({ entries, onMenu }: { entries: NavEntry[]; onMenu: () => void }) {
+export default function Header({ entries, projects, onMenu }: { entries: NavEntry[]; projects: SiteProject[]; onMenu: () => void }) {
   const theme = useTheme();
   const [palette, setPalette] = useState(false);
 
@@ -142,7 +142,7 @@ export default function Header({ entries, onMenu }: { entries: NavEntry[]; onMen
           <img src={me} alt="" className="size-8 rounded-full border border-border object-cover" />
         </div>
       </div>
-      {palette && <CommandPalette entries={entries} onClose={() => setPalette(false)} />}
+      {palette && <CommandPalette entries={entries} projects={projects} onClose={() => setPalette(false)} />}
     </header>
   );
 }

@@ -1,9 +1,13 @@
+import type { SavedProject } from "../../lib/data";
 import type { ShowWorkflow } from "./types";
 
 const FILE_URL = `${import.meta.env.BASE_URL}workflows.json`;
 const DB_API = "/api/workflows";
+const PROJECTS_FILE_URL = `${import.meta.env.BASE_URL}projects.json`;
+const PROJECTS_DB_API = "/api/projects";
 const LOGIN_API = "/api/login";
 const DEV_API = "/__admin/workflows";
+const PROJECTS_DEV_API = "/__admin/projects";
 const TOKEN_KEY = "workflow-admin-token";
 
 const isJson = (r: Response) => r.headers.get("content-type")?.includes("json");
@@ -86,5 +90,65 @@ export async function loadFromDevApi(): Promise<ShowWorkflow[] | null> {
 
 export async function saveToDevApi(next: ShowWorkflow[]): Promise<void> {
   const r = await fetch(DEV_API, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) });
+  if (!r.ok) throw new Error(await errorOf(r));
+}
+
+/* ------------------------------------------------------------------ */
+/* Projects (stored separately from workflows)                         */
+/* ------------------------------------------------------------------ */
+
+export async function loadProjectsFromFile(): Promise<SavedProject[]> {
+  try {
+    const r = await fetch(PROJECTS_FILE_URL, { cache: "no-cache" });
+    const data: unknown = r.ok ? await r.json() : [];
+    return Array.isArray(data) ? (data as SavedProject[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function loadProjectsFromDb(timeoutMs = 0): Promise<SavedProject[] | null> {
+  const r = await fetch(PROJECTS_DB_API, { cache: "no-store", signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined });
+  if (!isJson(r) || r.status === 404 || r.status === 503) return null;
+  if (!r.ok) throw new Error(await errorOf(r));
+  return (await r.json()) as SavedProject[];
+}
+
+/** Admin-created projects for the public site: the database when available, otherwise the JSON file. */
+export async function loadPublishedProjects(): Promise<SavedProject[]> {
+  try {
+    const list = await loadProjectsFromDb(5000);
+    if (list) return list;
+  } catch {
+    // fall through to the bundled file
+  }
+  return loadProjectsFromFile();
+}
+
+export async function saveProjectsToDb(next: SavedProject[], token: string): Promise<void> {
+  const r = await fetch(PROJECTS_DB_API, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(next),
+  });
+  if (!r.ok) throw new Error(r.status === 401 ? "Your session expired. Sign in again." : await errorOf(r));
+}
+
+export async function loadProjectsFromDevApi(): Promise<SavedProject[] | null> {
+  try {
+    const r = await fetch(PROJECTS_DEV_API);
+    if (!r.ok || !isJson(r)) return null;
+    return (await r.json()) as SavedProject[];
+  } catch {
+    return null;
+  }
+}
+
+export async function saveProjectsToDevApi(next: SavedProject[]): Promise<void> {
+  const r = await fetch(PROJECTS_DEV_API, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(next),
+  });
   if (!r.ok) throw new Error(await errorOf(r));
 }
