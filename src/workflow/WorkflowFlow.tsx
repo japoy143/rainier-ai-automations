@@ -15,7 +15,7 @@ export default function WorkflowFlow({ workflow }: { workflow: ShowWorkflow }) {
           <MapTrifold size={18} className="shrink-0 text-accent" />
           <span className="font-semibold">At a glance</span>
         </div>
-        <span className="hidden text-xs text-muted sm:block">The whole process, in plain English</span>
+        <span className="hidden text-xs text-muted sm:block">The whole process in plain English</span>
       </div>
       {summary && <p className="border-b border-border px-4 py-3 text-[13px] leading-relaxed">{summary}</p>}
       <ol className="flex flex-col p-4 lg:flex-row lg:items-stretch">

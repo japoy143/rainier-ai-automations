@@ -34,7 +34,7 @@ function Portfolio() {
         <Sidebar entries={entries} projects={projects} active={active} open={menu} onClose={closeMenu} />
         <main className="min-w-0 flex-1">
           <div className="mx-auto max-w-[1100px] space-y-14 px-4 py-8 md:px-8 lg:py-10">
-            <Overview />
+            <Overview projectCount={projects.length} />
             <About />
             <Services />
             {has && <Workflows workflows={workflows} projects={projects} />}

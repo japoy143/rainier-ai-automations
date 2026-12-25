@@ -103,7 +103,7 @@ export default function WorkflowViewer({
           )}
           <button type="button" onClick={toggle} className="btn-primary min-w-[118px]">
             {playing ? <Pause size={14} weight="fill" /> : <Play size={14} weight="fill" />}
-            {playing ? "Pause" : finished ? "Replay" : active >= 0 ? "Continue" : "Play story"}
+            {playing ? "Pause" : finished ? "Replay" : active >= 0 ? "Continue" : "Play walkthrough"}
           </button>
         </div>
       </div>

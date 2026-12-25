@@ -105,7 +105,7 @@ export default function ProjectsPanel({ stored, builtIn, all, workflows, canSave
     const title = form.title.trim();
     if (!title) return setError("Give the project a title.");
     if (!form.summary.trim()) return setError("Add a summary of what was built.");
-    if (!form.outcome.trim()) return setError("Add the result or outcome.");
+    if (!form.outcome.trim()) return setError("Add the result.");
     const links = parseLinks(form.links);
     if (typeof links === "string") return setError(links);
     const metricPairs = parseMetrics(form.metrics);
@@ -205,7 +205,7 @@ export default function ProjectsPanel({ stored, builtIn, all, workflows, canSave
           <div className="grid gap-4 rounded-md border border-border bg-canvas p-6">
             <h2 className="text-lg font-semibold">Projects and workflows are separate</h2>
             <p className="text-sm leading-relaxed text-muted">
-              A <strong className="text-fg">project</strong> holds the card on the site: title, client, summary, outcome, tools and links. A{" "}
+              A <strong className="text-fg">project</strong> holds the card on the site: title, client, summary, result, tools, and links. A{" "}
               <strong className="text-fg">workflow</strong> is an imported n8n diagram, managed in the Workflows tab. One project can hold any number of workflows.
             </p>
             <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted">

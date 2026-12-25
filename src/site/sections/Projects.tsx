@@ -1,5 +1,5 @@
-import { ArrowSquareOut, BookBookmark, CheckCircle, FlowArrow, Folders, Play, X } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { ArrowSquareOut, BookBookmark, CaretDown, CaretUp, CheckCircle, FlowArrow, Folders, Play, X } from "@phosphor-icons/react";
+import { useEffect, useMemo, useState } from "react";
 import { AREAS, type Area, type SiteProject } from "../../../lib/data";
 import { workflowProjectSlug } from "../../workflow/projectLink";
 import type { ShowWorkflow } from "../../workflow/types";
@@ -131,10 +131,38 @@ function ProjectCard({ p, workflows, onOpen }: { p: SiteProject; workflows: Show
   );
 }
 
+const LIMIT = 4;
+
 export default function Projects({ workflows, projects }: { workflows: ShowWorkflow[]; projects: SiteProject[] }) {
   const [area, setArea] = useState<Area | "All">("All");
+  const [expanded, setExpanded] = useState(() => {
+    const id = window.location.hash.slice(1);
+    return Boolean(id) && projects.findIndex((p) => projectAnchor(p.slug) === id) >= LIMIT;
+  });
   const [open, setOpen] = useState<{ projectTitle: string; workflows: ShowWorkflow[] } | null>(null);
-  const shown = area === "All" ? projects : projects.filter((p) => p.area === area);
+  const shown = useMemo(() => (area === "All" ? projects : projects.filter((p) => p.area === area)), [area, projects]);
+  const visible = expanded ? shown : shown.slice(0, LIMIT);
+
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
+
+  useEffect(() => {
+    const onHash = () => {
+      const id = window.location.hash.slice(1);
+      if (!id) return;
+      const target = projects.find((p) => projectAnchor(p.slug) === id);
+      if (!target) return;
+      const inArea = area === "All" || target.area === area;
+      const index = (inArea ? shown : projects).findIndex((p) => p.slug === target.slug);
+      if (!inArea) setArea("All");
+      if (index >= LIMIT) setExpanded(true);
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [area, projects, shown]);
 
   return (
     <section id="projects">
@@ -145,7 +173,17 @@ export default function Projects({ workflows, projects }: { workflows: ShowWorkf
           const count = a === "All" ? projects.length : projects.filter((p) => p.area === a).length;
           const on = a === area;
           return (
-            <button key={a} type="button" role="tab" aria-selected={on} onClick={() => setArea(a)} className={`relative flex shrink-0 items-center gap-2 px-2 pt-1 pb-2.5 ${on ? "font-semibold" : "text-fg"}`}>
+            <button
+              key={a}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => {
+                setArea(a);
+                setExpanded(false);
+              }}
+              className={`relative flex shrink-0 items-center gap-2 px-2 pt-1 pb-2.5 ${on ? "font-semibold" : "text-fg"}`}
+            >
               <span className="flex items-center gap-2 rounded-md px-2 py-1 transition-colors hover:bg-neutral">
                 {a !== "All" && <span className="size-2.5 rounded-full" style={{ background: AREA_DOT[a] }} />}
                 {a}
@@ -157,12 +195,26 @@ export default function Projects({ workflows, projects }: { workflows: ShowWorkf
         })}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {shown.map((p) => {
+      <div id="projects-grid" className="grid gap-4 md:grid-cols-2">
+        {visible.map((p) => {
           const w = workflows.filter((x) => workflowProjectSlug(x, projects) === p.slug);
           return <ProjectCard key={p.slug} p={p} workflows={w} onOpen={() => setOpen({ projectTitle: p.title, workflows: w })} />;
         })}
       </div>
+      {shown.length > LIMIT && (
+        <div className="mt-4 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setExpanded((e) => !e)}
+            aria-expanded={expanded}
+            aria-controls="projects-grid"
+            className="btn"
+          >
+            {expanded ? <CaretUp size={14} /> : <CaretDown size={14} />}
+            {expanded ? "Show fewer projects" : `Show all ${shown.length} projects`}
+          </button>
+        </div>
+      )}
       {open && <WorkflowDialog workflows={open.workflows} projectTitle={open.projectTitle} onClose={() => setOpen(null)} />}
     </section>
   );

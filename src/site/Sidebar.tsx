@@ -25,7 +25,7 @@ function SidebarBody({ entries, projects: allProjects, active, onNavigate }: { e
                 >
                   <Icon size={16} className={on ? "text-fg" : "text-muted"} />
                   <span className="flex-1">{e.label}</span>
-                  {e.id === "projects" && <span className="counter">{allProjects.length}</span>}
+                  {e.id === "projects" && <span className="counter" aria-hidden="true">{allProjects.length}</span>}
                 </a>
               </li>
             );

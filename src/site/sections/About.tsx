@@ -1,5 +1,5 @@
 import { Binoculars, BookOpenText, Broom, Code, Gauge, Globe, type Icon as PhIcon, WebhooksLogo } from "@phosphor-icons/react";
-import { ADMIN_SKILLS, AUTOMATION_SKILLS } from "../../../lib/data";
+import { AUTOMATION_SKILLS } from "../../../lib/data";
 import SectionTitle from "../SectionTitle";
 
 const ICONS: PhIcon[] = [Gauge, WebhooksLogo, Globe, Broom, Binoculars, Code];
@@ -22,14 +22,6 @@ export default function About() {
           );
         })}
       </ul>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-xs font-semibold text-muted">Also handy with</span>
-        {ADMIN_SKILLS.map((s) => (
-          <span key={s} className="label">
-            {s}
-          </span>
-        ))}
-      </div>
     </section>
   );
 }

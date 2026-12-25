@@ -14,6 +14,7 @@ export type Link = { label: string; href: string };
 export type SkillGroup =
   | "Automation Platforms"
   | "CRM"
+  | "AI & LLM"
   | "AI & Voice"
   | "Integrations & Documents"
   | "Languages & Scraping"
@@ -31,6 +32,7 @@ export const GROUP_AREA: Record<SkillGroup, Area> = {
   "Automation Platforms": "Automation",
   "Integrations & Documents": "Automation",
   CRM: "CRM",
+  "AI & LLM": "AI & Voice",
   "AI & Voice": "AI & Voice",
   "Languages & Scraping": "Build",
   "Web & Mobile": "Build",
@@ -39,6 +41,7 @@ export const GROUP_AREA: Record<SkillGroup, Area> = {
 export const SKILL_GROUPS: SkillGroup[] = [
   "Automation Platforms",
   "CRM",
+  "AI & LLM",
   "AI & Voice",
   "Integrations & Documents",
   "Languages & Scraping",
@@ -96,7 +99,7 @@ export type Experience = {
   desc: string;
 };
 
-export type ContactLink = Link & { icon: "email" | "whatsapp" | "linkedin" };
+export type ContactLink = Link & { icon: "email" | "whatsapp" | "linkedin" | "github" | "resume" };
 
 /** `to` is the id of a section on the single page, e.g. "#about". */
 export type NavItem = { label: string; to: string };
@@ -106,12 +109,17 @@ export type NavItem = { label: string; to: string };
 /* ------------------------------------------------------------------ */
 
 export const PROFILE = {
-  name: "Rainier Lesondato",
-  title: "Automation Developer",
+  name: "Rainier Lesondato II",
+  title: "AI Automation Engineer",
+  stack: "n8n · Make.com · Zoho CRM · Vapi",
   headline:
-    "Automation Developer building n8n and Make.com workflows, Zoho CRM integrations, and Vapi AI voice agents.",
+    "I build automations that take a business from first lead to signed contract with n8n, Make.com, Zoho CRM, AI OCR, and Vapi voice agents.",
   summary:
-    "I connect CRMs, e-signature, and messaging through REST APIs and webhooks to automate lead-to-contract operations end to end. I also build web and mobile apps with Next.js, React, Supabase, and Flutter.",
+    "I connect CRMs, e-signature, and messaging through REST APIs and webhooks to automate the lead-to-contract process. I also build web and mobile apps with Next.js, React, Supabase, and Flutter.",
+  availability: "Open to full-time roles and select freelance projects",
+  location: "Philippines · Remote (UTC+8)",
+  resumeHref: "/rainier-lesondato-resume.pdf",
+  github: "https://github.com/japoy143",
 };
 
 /* ------------------------------------------------------------------ */
@@ -135,12 +143,17 @@ export const SKILLS: Skill[] = [
     group: "Automation Platforms",
     desc: "Connecting apps and automating repetitive tasks without custom code.",
   },
+  {
+    name: "Docker",
+    group: "Automation Platforms",
+    desc: "Containerizing automation services and self-hosted tools so they run the same everywhere.",
+  },
 
   // CRM
   {
     name: "Zoho CRM",
     group: "CRM",
-    desc: "Customizing Zoho CRM workflows, writing Deluge functions, and automating business processes.",
+    desc: "Customizing Zoho CRM workflows, writing Deluge functions, and automating lead and document processes.",
   },
   {
     name: "GoHighLevel (GHL)",
@@ -150,7 +163,44 @@ export const SKILLS: Skill[] = [
   {
     name: "Tape CRM",
     group: "CRM",
-    desc: "Managing and optimizing Tape CRM automations to keep data flowing between systems.",
+    desc: "Building and maintaining Tape CRM automations that keep data in sync between systems.",
+  },
+
+  // AI & LLM
+  {
+    name: "OpenAI API",
+    group: "AI & LLM",
+    desc: "LLM integrations with structured outputs, validation, and fallbacks for production workflows.",
+  },
+  {
+    name: "AI Agents",
+    group: "AI & LLM",
+    desc: "Tool-using, multi-step agents that decide what to do next and call APIs dynamically.",
+  },
+  {
+    name: "RAG & Embeddings",
+    group: "AI & LLM",
+    desc: "Retrieval pipelines on Postgres with pgvector for context-aware answers over internal documents.",
+  },
+  {
+    name: "AI OCR",
+    group: "AI & LLM",
+    desc: "Extracting structured fields from PDFs and documents to populate CRM records automatically.",
+  },
+  {
+    name: "Hugging Face",
+    group: "AI & LLM",
+    desc: "Working with open models and hosted inference APIs such as Llama, Gemma, and Qwen.",
+  },
+  {
+    name: "Prompt Engineering",
+    group: "AI & LLM",
+    desc: "Designing reliable prompts with classification, extraction, and guardrails for automation.",
+  },
+  {
+    name: "Claude",
+    group: "AI & LLM",
+    desc: "Using Claude for AI-assisted development and agentic coding workflows.",
   },
 
   // AI & voice
@@ -170,6 +220,31 @@ export const SKILLS: Skill[] = [
     name: "WhatsApp",
     group: "Integrations & Documents",
     desc: "Automating WhatsApp alerts and client messaging with OpenWA and n8n.",
+  },
+  {
+    name: "Gmail",
+    group: "Integrations & Documents",
+    desc: "Triaging inboxes, drafting replies, and triggering workflows from incoming email.",
+  },
+  {
+    name: "Slack",
+    group: "Integrations & Documents",
+    desc: "Sending alerts and handing off work to the right channel when something needs attention.",
+  },
+  {
+    name: "Google Sheets",
+    group: "Integrations & Documents",
+    desc: "Using Sheets as a simple interface and audit log for automated workflows.",
+  },
+  {
+    name: "Telegram",
+    group: "Integrations & Documents",
+    desc: "Building chat-based notifications and booking assistants on top of automation workflows.",
+  },
+  {
+    name: "PostgreSQL",
+    group: "Integrations & Documents",
+    desc: "Relational storage and pgvector for workflow state, RAG data, and application back ends.",
   },
   {
     name: "DocuSign",
@@ -223,12 +298,12 @@ export const SKILLS: Skill[] = [
   {
     name: "TypeScript",
     group: "Web & Mobile",
-    desc: "Writing type-safe web applications.",
+    desc: "Writing type-safe React and Next.js code.",
   },
   {
     name: "Tailwind CSS",
     group: "Web & Mobile",
-    desc: "Styling responsive, user-friendly interfaces.",
+    desc: "Styling responsive layouts and components.",
   },
   {
     name: "HTML & CSS",
@@ -261,7 +336,7 @@ export const AUTOMATION_SKILLS: AutomationSkill[] = [
   },
   {
     title: "Process Optimization",
-    desc: "Audit business workflows to improve reliability, cut manual steps, and keep data in sync across connected systems.",
+    desc: "Audit business workflows to cut manual steps, then add idempotency, concurrency controls, and validation so runs don't double-pay or drop records.",
   },
   {
     title: "Data Cleaning & Validation",
@@ -277,20 +352,11 @@ export const AUTOMATION_SKILLS: AutomationSkill[] = [
   },
 ];
 
-export const ADMIN_SKILLS: string[] = [
-  "CRM Management",
-  "Data Entry",
-  "Formatting & Sorting Data",
-  "File Organization & Cloud Management",
-  "Online Research & Report Generation",
-  "Campaigns",
-];
-
 /* ------------------------------------------------------------------ */
 /* Projects                                                            */
 /* ------------------------------------------------------------------ */
 
-const SLEEPY_OAK = "Sleepy Oak System LLC (Real Estate)";
+const SLEEPY_OAK = "Sleepy Oak Systems LLC (Texas, USA)";
 
 export const PROJECTS: Project[] = [
   {
@@ -298,20 +364,48 @@ export const PROJECTS: Project[] = [
     area: "Automation",
     client: SLEEPY_OAK,
     summary:
-      "Built an n8n workflow that pulls client and property data from Tape CRM, fills contract templates, and generates documents for e-signature.",
+      "Built an n8n workflow that pulls client and property data from Tape CRM, fills contract templates, merges documents, and generates them for e-signature in one click.",
     outcome:
-      "Cut manual admin work across lead processing and contract generation, speeding up the contract workflow.",
+      "Reduced special contract preparation from hours to minutes and cut manual admin work across lead processing and contract generation.",
     tools: ["n8n", "Tape CRM", "Make.com", "DocuSign"],
+    metrics: [
+      { value: "Hours → min", label: "special contract prep time" },
+      { value: "One-click", label: "contract generation from CRM data" },
+    ],
   },
   {
     title: "AI Voice Lead Qualification",
     area: "AI & Voice",
     client: SLEEPY_OAK,
     summary:
-      "Deployed a Vapi AI voice agent that calls new CRM leads to qualify them, gather signup details, and identify their needs before handoff.",
+      "Deployed a Vapi voice agent that calls new CRM leads, collects signup details, and qualifies them before handoff to the team.",
     outcome:
-      "Replaced manual first-touch outreach with consistent automated qualification, logging structured lead data in the CRM.",
+      "New leads get a first call automatically, and the answers are saved as structured fields in the CRM.",
     tools: ["Vapi", "Tape CRM", "n8n"],
+  },
+  {
+    title: "Tape-to-Zoho CRM Migration",
+    area: "CRM",
+    client: SLEEPY_OAK,
+    summary:
+      "Led the migration from Tape CRM to Zoho CRM, rebuilding lead management, contract generation, and e-signature automations while preserving existing business logic.",
+    outcome:
+      "Moved lead management and contract workflows from Tape to Zoho CRM, cutting manual effort in document generation and signing.",
+    tools: ["Zoho CRM", "Deluge", "Zoho Sign", "Tape CRM", "n8n", "JavaScript"],
+  },
+  {
+    title: "Eye Hospital Website & CMS",
+    area: "Build",
+    client: "DMSAT Eye Foundation",
+    summary:
+      "Built and launched a responsive Next.js website for an eye hospital, with a content management system that lets staff update text and images without a developer.",
+    outcome:
+      "Staff can now update text and images without a developer, and I stayed on for about a year of ongoing updates.",
+    tools: ["Next.js", "TypeScript", "Tailwind CSS", "Supabase"],
+    // image: doc,
+    links: [
+      { label: "View site", href: "https://www.dmsateyefoundation.com/" },
+    ],
   },
   {
     title: "Bridge Call Automation",
@@ -320,7 +414,7 @@ export const PROJECTS: Project[] = [
     summary:
       "Built an n8n and Twilio workflow that bridges the assigned admin and client into a call shortly before each scheduled meeting.",
     outcome:
-      "Removed manual meeting coordination, improving response times and the meeting experience.",
+      "Admins and clients get connected automatically before each meeting, so no one has to coordinate the call by hand.",
     tools: ["Twilio", "n8n", "Tape CRM"],
   },
   {
@@ -340,41 +434,17 @@ export const PROJECTS: Project[] = [
     summary:
       "Built a Playwright and n8n workflow that periodically scrapes contract records, detects new or updated entries, and screenshots them as an audit trail.",
     outcome:
-      "Replaced manual record checks with automated monitoring and a reliable change history for verification.",
+      "Replaced manual record checks with automated monitoring and a screenshot history for verification.",
     tools: ["Playwright", "n8n"],
-  },
-  {
-    title: "Tape-to-Zoho CRM Migration",
-    area: "CRM",
-    client: SLEEPY_OAK,
-    summary:
-      "Led the migration from Tape CRM to Zoho CRM, rebuilding lead management, contract generation, and e-signature automations while preserving existing business logic.",
-    outcome:
-      "Moved core CRM operations to Zoho CRM, improving workflow reliability and cutting manual effort in document generation and signing.",
-    tools: ["Zoho CRM", "Deluge", "Zoho Sign", "Tape CRM", "n8n", "JavaScript"],
-  },
-  {
-    title: "Eye Hospital Website & CMS",
-    area: "Build",
-    client: "DMSAT Eye Foundation",
-    summary:
-      "Built a responsive Next.js website for an eye hospital, with a content management system that lets staff update text and images without a developer.",
-    outcome:
-      "Gave the client full control of site updates, removing the need for developer support.",
-    tools: ["Next.js", "TypeScript", "Tailwind CSS", "Supabase"],
-    // image: doc,
-    links: [
-      { label: "View site", href: "https://www.dmsateyefoundation.com/" },
-    ],
   },
   {
     title: "Student QR Attendance System",
     area: "Build",
-    client: "Freelance client",
+    client: "CITECODE",
     summary:
-      "Built a Flutter app that lets event organizers verify student attendance by scanning QR codes, caching data offline and syncing to Supabase when back online.",
+      "Built an offline-first Flutter app that lets event organizers verify student attendance by scanning QR codes, keeping records in Hive and syncing to Supabase when back online.",
     outcome:
-      "Replaced manual attendance records with fast QR check-ins and reliable data collection, even offline.",
+      "Replaced manual attendance sheets with QR check-ins that keep working offline and sync when a connection returns.",
     tools: ["Flutter", "Dart", "Hive", "Supabase"],
     // image: citecode,
     links: [
@@ -388,7 +458,7 @@ export const PROJECTS: Project[] = [
     summary:
       "Built an educational word game where players guess computer terms from randomized letters across three difficulty categories.",
     outcome:
-      "Gave students an engaging way to learn and reinforce computer terminology.",
+      "Gave students a hands-on way to practice computer terminology.",
     tools: ["Flutter", "Dart", "Hive"],
     // image: wordy,
     links: [
@@ -427,11 +497,11 @@ export const SERVICES: Service[] = [
   },
   {
     title: "AI Voice Agents",
-    desc: "Vapi voice agents that qualify leads, answer common questions, and log results in your CRM, 24/7.",
+    desc: "Vapi voice agents that qualify leads, answer common questions, and log results in your CRM.",
   },
   {
     title: "Website Development",
-    desc: "Responsive React and Next.js websites built for speed, SEO, and lead generation.",
+    desc: "Responsive Next.js and React websites, including a CMS your team can update without a developer.",
   },
   {
     title: "Landing Pages & Funnels",
@@ -439,7 +509,7 @@ export const SERVICES: Service[] = [
   },
   {
     title: "Mobile Development",
-    desc: "Cross-platform Flutter apps with API integrations, offline sync, and CRM connectivity, built around your business workflows.",
+    desc: "Cross-platform Flutter apps with API integrations, offline storage, and CRM sync.",
   },
 ];
 
@@ -449,22 +519,22 @@ export const SERVICES: Service[] = [
 
 export const EXPERIENCE: Experience[] = [
   {
-    role: "Automation Developer",
-    company: SLEEPY_OAK,
-    period: "2025 – 2026 (18 Months)",
-    desc: "Design and maintain n8n and Make.com automations for a real estate team: lead-to-contract document generation, Vapi voice qualification, Twilio bridge calls, and WhatsApp alerts. Led the Tape-to-Zoho CRM migration and write JavaScript to validate data before it hits webhooks.",
+    role: "Automation Developer | CRM Manager",
+    company: "Sleepy Oak Systems LLC · Texas, USA",
+    period: "2025 – Present · 18+ months",
+    desc: "Build n8n automations and maintain legacy Make.com workflows for AI OCR document processing, pulling data out of PDFs and into the CRM. Added idempotency and concurrency controls to prevent double payments, and cut special contract prep from hours to minutes with one-click document merging and field population.",
   },
   {
     role: "Freelance Developer",
-    company: "Freelance",
+    company: "Independent",
     period: "2023 – 2024",
-    desc: "Built custom websites and mobile apps for local clients, including a Next.js hospital site with a CMS and an offline-first Flutter attendance app.",
+    desc: "Built and launched a Next.js, TypeScript, and Supabase website with a no-code CMS for DMSAT Eye Foundation, then supported it for about a year. Developed CITECODE, an offline-first Flutter attendance app with QR scanning, Hive local storage, and Supabase sync that replaced manual sign-in sheets.",
   },
   {
-    role: "Administrative Assistant Intern",
-    company: "Internship",
-    period: "2023",
-    desc: "Managed data entry and formatting, created graphics, organized documents, and helped clients with forms and admin tasks.",
+    role: "BS Information Technology (BSIT)",
+    company: "Notre Dame of Midsayap College",
+    period: "",
+    desc: "Bachelor of Science in Information Technology.",
   },
 ];
 
@@ -487,6 +557,16 @@ export const CONTACT_LINKS: ContactLink[] = [
     icon: "linkedin",
     label: "LinkedIn",
     href: "https://www.linkedin.com/in/rainierlesondato/",
+  },
+  {
+    icon: "github",
+    label: "GitHub",
+    href: PROFILE.github,
+  },
+  {
+    icon: "resume",
+    label: "Résumé (PDF)",
+    href: PROFILE.resumeHref,
   },
 ];
 
@@ -521,5 +601,10 @@ export function staticProjects(): SavedProject[] {
 export function mergeProjects(stored: SavedProject[]): SiteProject[] {
   const base = staticProjects();
   const taken = new Set(base.map((p) => p.slug));
-  return [...base, ...stored.filter((p) => !taken.has(p.slug)).map((p) => ({ ...p, managed: true }))];
+  return [
+    ...base,
+    ...stored
+      .filter((p) => !taken.has(p.slug))
+      .map((p) => ({ ...p, managed: true })),
+  ];
 }

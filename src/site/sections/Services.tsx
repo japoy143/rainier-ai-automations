@@ -7,7 +7,7 @@ const ICONS: PhIcon[] = [AddressBook, FlowArrow, Plugs, ChatsCircle, Signature, 
 export default function Services() {
   return (
     <section id="services">
-      <SectionTitle icon={Briefcase} title="Services" count={SERVICES.length} desc="From the first lead touchpoint to the signed contract, and the sites and apps around it." />
+      <SectionTitle icon={Briefcase} title="Services" count={SERVICES.length} desc="Automation, CRM, and document workflows from first lead to signed contract, plus the sites and apps around them." />
       <div className="box">
         <div className="box-header justify-between text-xs">
           <span className="font-semibold">{SERVICES.length} services</span>

@@ -127,7 +127,7 @@ export default function Workflows({ workflows, projects }: { workflows: ShowWork
         icon={FlowArrow}
         title="Workflows"
         count={workflows.length}
-        desc="Real n8n workflows I've built. Pick one, then press Play story or click any step."
+        desc="Real n8n workflows I've built. Pick one, then press Play walkthrough or click any step."
       />
       {(multiple || currentProject) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

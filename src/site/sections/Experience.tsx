@@ -21,9 +21,9 @@ export default function Experience() {
                   <h3 className="text-base font-semibold">
                     {e.role} <span className="font-normal text-muted">· {e.company}</span>
                   </h3>
-                  <span className="label">{e.period}</span>
+                  {e.period && <span className="label">{e.period}</span>}
                 </div>
-                <p className="mt-2 leading-relaxed text-muted">{e.desc}</p>
+                {e.desc && <p className="mt-2 leading-relaxed text-muted">{e.desc}</p>}
               </div>
             </li>
           );
